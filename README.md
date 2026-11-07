@@ -32,8 +32,8 @@ tools/             simulador de nó em Python (ESP32 falso)
 
 | Fase | Situação |
 |---|---|
-| 0 — Repositório, ambiente e contrato | em andamento |
-| 1 — Broker EMQX Cloud | — |
+| 0 — Repositório, ambiente e contrato | concluída |
+| 1 — Broker EMQX Cloud | concluída |
 | 2 — ESP32 no Wokwi com TLS | — |
 | 3 — Firmware | — |
 | 4 — Docker (InfluxDB + Grafana) | — |

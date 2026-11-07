@@ -37,6 +37,7 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
 | D23 | Python 3.13 no ambiente local | Fase 0 |
 | D24 | Cronograma até 23/11 e cortes de escopo | Fase 0 |
 | D25 | Alertas só no painel e por e-mail (sem Telegram) | Fase 0 |
+| D26 | Comportamento observado do EMQX nos testes da Fase 1 | Fase 1 |
 
 
 ---
@@ -383,5 +384,34 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
   configuração).
 - **Consequências:** menos configuração externa; o e-mail depende do SMTP do
   Grafana (ver na Fase 8).
+
+### D26 — Comportamento observado do EMQX nos testes da Fase 1
+*2026-11-07 · Fase 1*
+
+- **Contexto:** no MQTT 3.1.1, a confirmação de uma publicação (PUBACK) não
+  tem código de motivo; o que acontece quando a ACL nega depende do broker.
+  Era preciso observar, e não supor.
+- **Observado:**
+  - publicação negada (testes 8a e 8c): descartada em silêncio. O cliente vê
+    a mensagem como "publicada" e **continua conectado**;
+  - assinatura negada (8d): o broker responde com o código **128** (`0x80`);
+    o MQTTX mostra "Not authorized (Code: 128)";
+  - *last will*: **não** é publicado numa desconexão educada (10a); é
+    publicado e retido quando o cliente cai sem aviso (10b);
+  - TLS 1.3, com a cadeia DigiCert Global Root G2 → Encryption Everywhere DV
+    TLS CA - G2 → `*.ala.us-east-1.emqxsl.com`.
+- **Decisão:**
+  - testes negativos de publicação são sempre verificados **pelo lado do
+    assinante** e seguidos de uma publicação de controle permitida;
+  - firmware e servidor montam os tópicos com funções (com teste), nunca com
+    texto digitado à mão: um erro de digitação não gera erro, só silêncio;
+  - confirma a D19 (o servidor publica `offline` antes de desconectar).
+- **Pendência:** o teste 8b (estufa1 publicando comando de válvula) foi feito
+  no tópico `stufa/1/canteiro/1/valvula`, com erro de digitação, e não vale
+  como prova. Será refeito no **cenário 10 da Fase 9**.
+- **Alternativas:** MQTT 5.0, cujo PUBACK traz código de motivo e mostraria a
+  negação ao cliente; mantido o 3.1.1, versão do contrato e do relatório.
+- **Consequências:** o nó não descobre sozinho que publicou num tópico errado;
+  isso só aparece do lado do servidor (dados que não chegam).
 
   
