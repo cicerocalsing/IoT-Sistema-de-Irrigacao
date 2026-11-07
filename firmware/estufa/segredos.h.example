@@ -1,0 +1,19 @@
+// Modelo dos segredos do nó da estufa.
+// Copie para "segredos.h" (que o Git ignora) e preencha os valores.
+//
+// ATENÇÃO: no plano gratuito do Wokwi o projeto é PÚBLICO, então o
+// segredos.h colado lá fica visível. Por isso cada estufa tem um usuário
+// próprio no EMQX com ACL mínima (só a própria estufa), e as senhas são
+// trocadas depois da apresentação. Nunca reutilize estas senhas.
+
+#pragma once
+
+// Rede Wi-Fi do simulador Wokwi (aberta, sem senha)
+#define WIFI_SSID "Wokwi-GUEST"
+#define WIFI_SENHA ""
+
+// Broker MQTT (EMQX Cloud Serverless)
+#define MQTT_HOST "xxxxxxxx.ala.us-east-1.emqxsl.com"  // endereço do seu deployment
+#define MQTT_PORTA 8883                                 // MQTT sobre TLS
+#define MQTT_USUARIO "estufa1"                          // estufa1 ou estufa2
+#define MQTT_SENHA ""

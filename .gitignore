@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------
+# Segredos: NUNCA versionar (só os arquivos .example vão ao Git)
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+firmware/estufa/segredos.h
+
+# ---------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---------------------------------------------------------------
+# Dados locais do Docker (se algum dia usarmos pastas em vez de volumes)
+# ---------------------------------------------------------------
+dados/
+
+# ---------------------------------------------------------------
+# Editor e sistema operacional
+# ---------------------------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Logs
+*.log

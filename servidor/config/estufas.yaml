@@ -1,0 +1,86 @@
+
+modo: demo            
+
+# Referência FAO-56 (valores ilustrativos do relatório do Grau A)
+solo:
+  theta_cc: 0.40           
+  theta_pm: 0.12          
+  folga_emergencia: 0.05   #
+
+
+calibracao_padrao:
+  raw_seco: 0
+  raw_molhado: 4095
+  theta_seco: 0.05
+  theta_molhado: 0.50
+
+
+perfis:
+  alta:  {p: 0.3, tempo_irrigacao_s: {real: 120, demo: 20}}
+  media: {p: 0.5, tempo_irrigacao_s: {real: 150, demo: 25}}
+  baixa: {p: 0.7, tempo_irrigacao_s: {real: 180, demo: 30}}
+
+bomba:
+  capacidade_lh: 3000  
+  sobreposicao_s: 3    
+
+tempos:
+  real:
+    leitura_s: 300                 
+    intervalo_pos_irrigacao_s: 60   
+    duracao_pos_irrigacao_s: 900    
+    reenvio_demanda_s: 1800        
+    espera_pos_irrigacao_s: 1800    
+    janela_s: 3600                
+    janela_inicio: "07:00"         
+    janela_fim: "18:00"
+    verificacao_apos_s: 900         
+    duracao_max_s: 600              
+    offline_para_contingencia_s: 300
+  demo:
+    leitura_s: 10
+    intervalo_pos_irrigacao_s: 5
+    duracao_pos_irrigacao_s: 60
+    reenvio_demanda_s: 60
+    espera_pos_irrigacao_s: 90
+    janela_s: 120
+    janela_inicio: "00:00"
+    janela_fim: "23:59"
+    verificacao_apos_s: 30
+    duracao_max_s: 60
+    offline_para_contingencia_s: 30
+
+analise:
+  irrigacao_sem_efeito:
+    aumento_minimo_theta: 0.02    
+  sensor_travado:
+    leituras: 12                   
+    desvio_maximo: 0.002       
+  fora_da_faixa:
+    raw_min: 50                  
+    raw_max: 4045
+    theta_min: 0.0
+    theta_max: 0.6
+  salto:
+    delta_maximo: 0.08            
+    leituras_para_reativar: 3      
+  ar:
+    temp_max_c: 35
+    umid_ar_min: 30
+
+escalonador:
+  antecipacao:
+    pontos_regressao: 6            
+    pontos_minimos: 4              
+
+estufas:
+  - id: 1
+    canteiros:
+      - {c: 1, perfil: alta,  vazao_lh: 1200, especie: impatiens}
+      - {c: 2, perfil: media, vazao_lh: 1000, especie: tagete}
+      - {c: 3, perfil: baixa, vazao_lh: 900,  especie: onze-horas}
+  - id: 2
+    canteiros:
+      - {c: 1, perfil: alta,  vazao_lh: 800,  especie: amor-perfeito}
+      - {c: 2, perfil: media, vazao_lh: 1100, especie: flor-de-mel}
+      - {c: 3, perfil: alta,  vazao_lh: 700,  especie: boca-de-leao}
