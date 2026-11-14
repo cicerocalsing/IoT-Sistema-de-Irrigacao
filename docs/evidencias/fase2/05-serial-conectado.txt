@@ -1,0 +1,20 @@
+Fase 2 — passo 5: ESP32 no Wokwi conectando ao EMQX Cloud com MQTT sobre TLS
+Data: 2026-11-08 (horário do log em UTC)
+Projeto Wokwi: spike-tls-estufa1 — firmware/spike_tls/sketch.ino (USAR_NTP 1, CA correta)
+Monitor serial copiado do Wokwi:
+
+=== Spike TLS — Fase 2 ===
+Wi-Fi: conectando........
+Wi-Fi: conectado, IP 10.10.0.2
+NTP: sincronizando..........
+NTP: 2026-11-08 19:43:23 UTC
+MQTT: conectando a t204ad5a.ala.us-east-1.emqxsl.com:8883 como 'estufa1'...
+MQTT: CONECTADO (TLS com certificado verificado)
+Publicado em estufa/1/telemetria: {"ola": 1, "uptime_s": 11} (ok)
+Publicado em estufa/1/telemetria: {"ola": 2, "uptime_s": 16} (ok)
+Publicado em estufa/1/telemetria: {"ola": 3, "uptime_s": 21} (ok)
+
+Tentativas anteriores (mesmo dia), com erro no certificado colado no Wokwi:
+- sem as linhas BEGIN/END:       TLS: codigo -8576: X509 - The CRT/CRL/CSR format is invalid
+- BEGIN com espaços e vírgula:   TLS: codigo -10112: X509 - Format not recognized as DER or PEM
+Nos dois casos o erro acontece ao LER a CA, antes de abrir a conexão com o broker.

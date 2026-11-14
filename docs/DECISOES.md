@@ -38,6 +38,8 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
 | D24 | Cronograma até 23/11 e cortes de escopo | Fase 0 |
 | D25 | Alertas só no painel e por e-mail (sem Telegram) | Fase 0 |
 | D26 | Comportamento observado do EMQX nos testes da Fase 1 | Fase 1 |
+| D27 | Resultados do spike de TLS no Wokwi (biblioteca, CA, NTP) | Fase 2 |
+| D28 | Duas simulações rodam a ~55 % do tempo real | Fase 2 |
 
 
 ---
@@ -413,5 +415,62 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
   negação ao cliente; mantido o 3.1.1, versão do contrato e do relatório.
 - **Consequências:** o nó não descobre sozinho que publicou num tópico errado;
   isso só aparece do lado do servidor (dados que não chegam).
+
+### D27 — Resultados do spike de TLS no Wokwi (biblioteca, CA, NTP)
+*2026-11-14 · Fase 2*
+
+- **Contexto:** o relatório previa validar MQTT sobre TLS no Wokwi logo no
+  início. Havia três dúvidas: o nome e a versão da biblioteca no Wokwi, se o
+  gateway público libera a porta 8883 e se o ESP32 precisa da hora certa (NTP)
+  para validar o certificado. Código em `firmware/spike_tls/`; logs em
+  `docs/evidencias/fase2/`.
+- **Observado:**
+  - biblioteca: nome `MQTT` (Joel Gaehwiler), versão **2.5.3**, instalada pelo
+    `libraries.txt` com `MQTT@2.5.3`;
+  - o gateway público do Wokwi libera a saída para a porta **8883**: o ESP32
+    conectou como `estufa1` e publicou (05);
+  - com uma CA válida mas de outra autoridade (ISRG Root X1), a conexão é
+    **recusada**: `-9984 X509 - Certificate verification failed` (06a);
+  - **sem NTP** (relógio em 1970) a conexão funciona (06b): o TLS do ESP32
+    verifica cadeia e assinatura, mas **não recusa por data de validade**;
+  - erros de formato do certificado colado (`-8576` sem BEGIN/END, `-10112`
+    com espaço e vírgula no BEGIN) acontecem ao **ler** a CA, antes da conexão.
+- **Decisão:**
+  - o firmware usa `setCACert` com a DigiCert Global Root G2 (`ca_emqx.h`);
+  - o NTP **não** bloqueia a conexão: roda sem travar o boot e serve aos logs
+    (coerente com D06);
+  - a mensagem de log diz "certificado verificado (cadeia)", sem prometer
+    verificação de data;
+  - o firmware sempre imprime o erro de cada camada (MQTT, retorno do broker
+    e TLS) quando a conexão falha.
+- **Alternativas:** exigir NTP antes do TLS (um ponto de falha a mais para um
+  risco pequeno); `useBuiltinCACertBundle()` (confia em ~150 CAs).
+- **Consequências:** um certificado **vencido** assinado pela mesma CA seria
+  aceito. Risco baixo (exige um certificado legítimo da DigiCert para o nosso
+  endereço) e citado como limitação na análise. Arquivos copiados para o
+  Wokwi devem ser colados **inteiros** a partir do repositório.
+
+### D28 — Duas simulações rodam a ~55 % do tempo real
+*2026-11-14 · Fase 2*
+
+- **Contexto:** no passo 7, `estufa1` e `estufa2` rodaram ao mesmo tempo em
+  duas janelas do navegador (`07-duas-estufas-mqttx.png`).
+- **Observado:** as duas publicaram, intercaladas, sem queda. Mas cada
+  mensagem marcava +5 s de `uptime_s` e chegava ao MQTTX a cada ~9–10 s de
+  relógio real: cada simulação rodou a cerca de **55 %** da velocidade real.
+  O `millis()` do ESP32 conta o **tempo simulado**.
+- **Decisão:** manter uma simulação por estufa, como no relatório, e tratar a
+  diferença de velocidade como característica do ambiente:
+  - o servidor carimba o horário real de chegada (D06), então os dados ficam
+    corretos no eixo do tempo;
+  - tempos do nó (duração de irrigação, intervalos) ficam "esticados" no
+    relógio real; a análise mede durações pelo relógio do servidor;
+  - `keep alive` do firmware de no máximo 20 s simulados, para que o broker
+    (que espera 1,5 × keep alive em tempo real) não derrube a conexão.
+- **Alternativas:** uma estufa no Wokwi e a outra pelo simulador em Python
+  (plano B da seção 10), se a lentidão atrapalhar a demonstração.
+- **Consequências:** na demonstração com duas simulações, a sobreposição
+  entre grupos de válvulas pode parecer maior que os 3 s configurados; a
+  latência medida inclui a lentidão da simulação.
 
   

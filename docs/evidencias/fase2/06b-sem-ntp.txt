@@ -1,0 +1,28 @@
+Fase 2 — passo 6b (experimento): o ESP32 confere as datas do certificado?
+Data: 2026-11-14
+Configuração: firmware/spike_tls/sketch.ino com USAR_NTP 0 e USAR_CA_ERRADA 0
+(CA correta; relógio do ESP32 em 1970, sem sincronização).
+
+Resultado: CONECTOU normalmente, mesmo com o relógio em 1970.
+Conclusão: no Arduino core do ESP32 (como simulado no Wokwi), o TLS verifica a
+CADEIA e a ASSINATURA do certificado (ver 06a: CA errada é recusada), mas NÃO
+recusa a conexão por causa das datas de validade quando o relógio não está
+acertado. O NTP não é pré-requisito para conectar.
+Ressalva de segurança: por consequência, um certificado vencido mas assinado
+pela mesma CA também seria aceito. Risco baixo aqui (só a CA DigiCert do broker
+é confiável), registrado em docs/DECISOES.md.
+
+Monitor serial copiado do Wokwi:
+
+=== Spike TLS — Fase 2 ===
+Wi-Fi: conectando........
+Wi-Fi: conectado, IP 10.10.0.2
+NTP: DESLIGADO (experimento) — relogio em 1970
+MQTT: conectando a t204ad5a.ala.us-east-1.emqxsl.com:8883 como 'estufa1'...
+MQTT: CONECTADO (TLS com certificado verificado)
+Publicado em estufa/1/telemetria: {"ola": 1, "uptime_s": 9} (ok)
+Publicado em estufa/1/telemetria: {"ola": 2, "uptime_s": 14} (ok)
+Publicado em estufa/1/telemetria: {"ola": 3, "uptime_s": 19} (ok)
+Publicado em estufa/1/telemetria: {"ola": 4, "uptime_s": 24} (ok)
+Publicado em estufa/1/telemetria: {"ola": 5, "uptime_s": 29} (ok)
+Publicado em estufa/1/telemetria: {"ola": 6, "uptime_s": 34} (ok)

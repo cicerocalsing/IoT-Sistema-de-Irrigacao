@@ -1,0 +1,5 @@
+# Wokwi Library List
+# See https://docs.wokwi.com/guides/libraries
+
+# Bibliotecas do spike de TLS (Fase 2)
+MQTT@2.5.3

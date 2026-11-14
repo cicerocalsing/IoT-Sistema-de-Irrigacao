@@ -1,0 +1,31 @@
+Fase 2 — passo 6a (teste negativo): CA errada deve ser recusada
+Data: 2026-11-14 (horário do log em UTC)
+Configuração: firmware/spike_tls/sketch.ino com USAR_CA_ERRADA 1 e USAR_NTP 1.
+CA usada: ISRG Root X1 (Let's Encrypt) — válida e pública, mas NÃO é a que
+assinou o certificado do broker (o broker usa DigiCert Global Root G2).
+
+Resultado: conexão RECUSADA pelo próprio ESP32 na verificação do certificado.
+Nenhuma mensagem chegou ao assinante "servidor" no MQTTX.
+O erro é de VERIFICAÇÃO (-9984), diferente dos erros de FORMATO de 2026-11-08
+(-8576 e -10112): a CA foi lida, o certificado do broker foi recebido, e a
+assinatura não confere — é a proteção contra um broker falso funcionando.
+
+Monitor serial copiado do Wokwi:
+
+=== Spike TLS — Fase 2 ===
+Wi-Fi: conectando.........
+Wi-Fi: conectado, IP 10.10.0.2
+NTP: sincronizando..........
+NTP: 2026-11-14 21:00:49 UTC
+MQTT: conectando a t204ad5a.ala.us-east-1.emqxsl.com:8883 como 'estufa1'...
+MQTT: FALHOU. lastError=-3 returnCode=0
+TLS: codigo -9984: X509 - Certificate verification failed, e.g. CRL, CA or signature check failed
+MQTT: conectando a t204ad5a.ala.us-east-1.emqxsl.com:8883 como 'estufa1'...
+MQTT: FALHOU. lastError=-3 returnCode=0
+TLS: codigo -9984: X509 - Certificate verification failed, e.g. CRL, CA or signature check failed
+MQTT: conectando a t204ad5a.ala.us-east-1.emqxsl.com:8883 como 'estufa1'...
+MQTT: FALHOU. lastError=-3 returnCode=0
+TLS: codigo -9984: X509 - Certificate verification failed, e.g. CRL, CA or signature check failed
+MQTT: conectando a t204ad5a.ala.us-east-1.emqxsl.com:8883 como 'estufa1'...
+MQTT: FALHOU. lastError=-3 returnCode=0
+TLS: codigo -9984: X509 - Certificate verification failed, e.g. CRL, CA or signature check failed
