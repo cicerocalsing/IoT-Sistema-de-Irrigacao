@@ -40,6 +40,9 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
 | D26 | Comportamento observado do EMQX nos testes da Fase 1 | Fase 1 |
 | D27 | Resultados do spike de TLS no Wokwi (biblioteca, CA, NTP) | Fase 2 |
 | D28 | Duas simulações rodam a ~55 % do tempo real | Fase 2 |
+| D29 | Versão reduzida para a apresentação e novo calendário (substitui os cortes da D24) | Replanejamento |
+| D30 | Biblioteca do DHT22: Adafruit no lugar da DHTesp | Fase 3 |
+| D31 | Keep alive de 60 s e tráfego frequente (corrige a D28) | Fase 3 |
 
 
 ---
@@ -467,10 +470,103 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
     relógio real; a análise mede durações pelo relógio do servidor;
   - `keep alive` do firmware de no máximo 20 s simulados, para que o broker
     (que espera 1,5 × keep alive em tempo real) não derrube a conexão.
+    **Corrigido pela D31:** o tamanho do keep alive não resolve; ver lá.
 - **Alternativas:** uma estufa no Wokwi e a outra pelo simulador em Python
   (plano B da seção 10), se a lentidão atrapalhar a demonstração.
 - **Consequências:** na demonstração com duas simulações, a sobreposição
   entre grupos de válvulas pode parecer maior que os 3 s configurados; a
   latência medida inclui a lentidão da simulação.
 
+### D29 — Versão reduzida para a apresentação e novo calendário
+*2026-11-15 · Replanejamento · substitui o calendário e a ordem de cortes da D24*
+
+- **Contexto:** em 14/11 o projeto estava ~5 dias atrasado em relação à D24,
+  com as Fases 3 a 10 por fazer (~12 h estimadas; ritmo real ~1,5×) e 9 dias
+  até a entrega e apresentação de 23/11.
+- **Decisão:**
+  - **versão principal** (o ciclo inteiro do relatório, simples de explicar):
+    leituras de umidade e do ar; demanda ao cruzar θ_liga; config retida
+    enviada pelo servidor; comando de válvula com duração; falha segura
+    (relés desligados no boot, duração máxima, `id_cmd` repetido, válvula
+    ocupada, botão de reinício); contingência simples (sem broker ou sem
+    servidor, irriga abaixo de θ_emerg em sequência); limiares FAO-56 no
+    servidor; ingestão no InfluxDB; escalonador com agrupamento *first-fit*
+    e sequência com sobreposição; 3 painéis no Grafana (umidade com limiares,
+    linha do tempo das válvulas, estado das estufas); cenários de teste 1, 2
+    e 5 a 10;
+  - **extras, só se sobrar tempo, nesta ordem:** (1) alerta de irrigação sem
+    efeito; (2) `simulador_no.py`; (3) antecipação pela taxa de secagem;
+    (4) alerta por e-mail; (5) demais alertas (travado, salto, fora da faixa,
+    ar, exclusão do sensor); (6) detalhes finos (`Preferences`, `ha_s`,
+    detecção de reinício pelo `seq`, leituras rápidas após irrigar, watchdog);
+  - **modo de trabalho:** o assistente escreve os arquivos em partes
+    explicadas; o aluno revisa, roda, confirma e faz os commits;
+  - **calendário:** 15–16/11 Fase 3; 17/11 Fases 4 e 5; 18–19/11 Fase 6;
+    20/11 Fase 8; 21/11 Fase 9; 22/11 Fase 10, ensaio e folga.
+- **Alternativas:** manter o escopo completo com o aluno digitando os
+  arquivos (não cabe no prazo); cortar a contingência (é a principal função
+  de segurança do relatório e fica).
+- **Consequências:** o contrato MQTT não muda; campos como `ha_s` seguem
+  definidos, mas não são usados na versão principal. Os itens fora dela
+  entram na análise do Grau B como limitações ou trabalho futuro.
+
   
+
+### D30 — Biblioteca do DHT22: Adafruit no lugar da DHTesp
+*2026-11-15 · Fase 3 (etapa 3.1)*
+
+- **Contexto:** a "DHT sensor library for ESPx" (DHTesp) 1.19, recomendada
+  pela documentação do Wokwi para o ESP32, devolveu `TIMEOUT` em **todas** as
+  leituras do DHT22 simulado. Descartamos a fiação: o sensor tinha VCC, dados
+  no GPIO 4 e **dois** fios de terra (`GND.1` e `GND.2`), e os relés e LEDs
+  no mesmo terra funcionavam. A DHTesp está arquivada desde abril de 2023 e
+  não acompanha o core atual do ESP32.
+- **Decisão:** usar a "DHT sensor library" da Adafruit (1.4.7), que exige a
+  "Adafruit Unified Sensor" (1.1.15). API: `DHT dht(pino, DHT22)`,
+  `dht.begin()`, `readTemperature()` e `readHumidity()`; a falha de leitura
+  vem como `NAN` (testada com `isnan()`), o que já combina com a regra de
+  enviar `null` no JSON. A leitura continua limitada a uma a cada 2 s.
+- **Alternativas:** manter a DHTesp e investigar o core (sem manutenção, sem
+  garantia de correção); ler o protocolo de 1 fio na mão (trabalho demais
+  para a prova de conceito).
+- **Consequências:** com a Adafruit o DHT22 respondeu na primeira tentativa
+  (27,0 °C e 60,0 %, `docs/evidencias/fase3/`). O aviso do Wokwi de que
+  outras bibliotecas "podem não funcionar bem no ESP32" fica como ponto de
+  atenção: se aparecerem leituras `NAN` esporádicas, o firmware já as trata
+  como "sem leitura". Também nesta etapa: todos os terras foram para o
+  `GND.1` no `diagram.json` (o `GND.2` também funciona; foi só padronização).
+
+### D31 — Keep alive de 60 s e tráfego frequente (corrige a D28)
+*2026-11-15 · Fase 3 (etapa 3.2)*
+
+- **Contexto:** com o nó conectado e sem publicar nada (só o *ping* do keep
+  alive de 15 s), a conexão caía a cada 13–44 s. A biblioteca não via erro
+  (`lastError=0`) e o broker publicava o LWT `offline`, ou seja, **o broker**
+  encerrava a conexão por falta de sinal. As quedas aconteciam quando a aba do
+  Wokwi ia para segundo plano (o aluno trocava para o MQTTX) e sumiram com as
+  duas janelas lado a lado (`docs/evidencias/fase3/04-rede-recebimento-estavel.txt`).
+- **Causa:** o navegador desacelera abas em segundo plano. O nó conta o keep
+  alive K em **tempo simulado** (`millis()`); o broker espera 1,5 × K em
+  **tempo real**. A conexão cai sempre que a simulação roda abaixo de
+  1/1,5 ≈ 67 % da velocidade real, **qualquer que seja K**. A recomendação da
+  D28 (K ≤ 20 s) estava errada: K pequeno não ajuda.
+- **Decisão:**
+  - keep alive de **60 s** (`MQTT_KEEP_ALIVE_S`);
+  - o nó publica a telemetria a cada `intervalo_leitura_s` (10 s), e esse
+    tráfego mantém a conexão viva: só cai se a simulação ficar abaixo de
+    ~11 % (10 s simulados levando mais de 90 s reais);
+  - na demonstração e nos testes, o Wokwi fica **visível** (janelas lado a
+    lado), nunca em aba de fundo.
+- **Também nesta etapa:**
+  - o Wi-Fi não trava o boot e é reiniciado a cada 15 s sem conexão (numa
+    rodada a primeira tentativa falhou e o ESP32 não tentou de novo sozinho);
+  - quando a conexão cai, o nó registra `lastError` e o erro TLS.
+  - Uma hipótese testada e **descartada**: a conexão `estufa1` antiga do
+    MQTTX derrubando o nó (o problema voltou com ela desligada). Mesmo assim,
+    cada credencial de estufa fica com um único cliente conectado.
+- **Alternativas:** keep alive menor (não resolve, pela conta acima); publicar
+  um "batimento" vazio (a telemetria já faz esse papel).
+- **Consequências:** com o servidor fora e a telemetria parada, o nó ainda
+  pode cair numa simulação muito lenta, mas reconecta sozinho a cada 5 s. Na
+  análise do Grau B, quedas com `lastError=0` e LWT publicado indicam
+  desaceleração da simulação, não falha da rede.

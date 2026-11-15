@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "author": "Cícero Calsing",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+
+    { "type": "wokwi-slide-potentiometer", "id": "pot1", "top": -40, "left": -330, "attrs": { "travelLength": "30", "value": "800", "label": "Canteiro 1 (GPIO34)" } },
+    { "type": "wokwi-slide-potentiometer", "id": "pot2", "top": 60, "left": -330, "attrs": { "travelLength": "30", "value": "800", "label": "Canteiro 2 (GPIO35)" } },
+    { "type": "wokwi-slide-potentiometer", "id": "pot3", "top": 160, "left": -330, "attrs": { "travelLength": "30", "value": "800", "label": "Canteiro 3 (GPIO32)" } },
+
+    { "type": "wokwi-dht22", "id": "dht", "top": -150, "left": 30, "attrs": { "temperature": "27", "humidity": "60" } },
+
+    { "type": "wokwi-relay-module", "id": "rele1", "top": -40, "left": 200, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "rele2", "top": 60, "left": 200, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "rele3", "top": 160, "left": 200, "attrs": {} },
+
+    { "type": "wokwi-led", "id": "valv1", "top": -50, "left": 380, "attrs": { "color": "blue", "label": "Valvula 1" } },
+    { "type": "wokwi-led", "id": "valv2", "top": 50, "left": 380, "attrs": { "color": "blue", "label": "Valvula 2" } },
+    { "type": "wokwi-led", "id": "valv3", "top": 150, "left": 380, "attrs": { "color": "blue", "label": "Valvula 3" } },
+
+    { "type": "wokwi-pushbutton", "id": "botao", "top": 300, "left": 20, "attrs": { "color": "red", "label": "Reiniciar" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "pot1:VCC", "esp:3V3", "red", [] ],
+    [ "pot1:GND", "esp:GND.1", "black", [] ],
+    [ "pot1:SIG", "esp:34", "green", [] ],
+    [ "pot2:VCC", "esp:3V3", "red", [] ],
+    [ "pot2:GND", "esp:GND.1", "black", [] ],
+    [ "pot2:SIG", "esp:35", "green", [] ],
+    [ "pot3:VCC", "esp:3V3", "red", [] ],
+    [ "pot3:GND", "esp:GND.1", "black", [] ],
+    [ "pot3:SIG", "esp:32", "green", [] ],
+
+    [ "dht:VCC", "esp:3V3", "red", [] ],
+    [ "dht:GND", "esp:GND.1", "black", [] ],
+    [ "dht:SDA", "esp:4", "orange", [] ],
+
+    [ "rele1:VCC", "esp:5V", "red", [] ],
+    [ "rele1:GND", "esp:GND.1", "black", [] ],
+    [ "rele1:IN", "esp:25", "purple", [] ],
+    [ "rele1:COM", "esp:3V3", "red", [] ],
+    [ "rele1:NO", "valv1:A", "blue", [] ],
+    [ "valv1:C", "esp:GND.1", "black", [] ],
+
+    [ "rele2:VCC", "esp:5V", "red", [] ],
+    [ "rele2:GND", "esp:GND.1", "black", [] ],
+    [ "rele2:IN", "esp:26", "purple", [] ],
+    [ "rele2:COM", "esp:3V3", "red", [] ],
+    [ "rele2:NO", "valv2:A", "blue", [] ],
+    [ "valv2:C", "esp:GND.1", "black", [] ],
+
+    [ "rele3:VCC", "esp:5V", "red", [] ],
+    [ "rele3:GND", "esp:GND.1", "black", [] ],
+    [ "rele3:IN", "esp:27", "purple", [] ],
+    [ "rele3:COM", "esp:3V3", "red", [] ],
+    [ "rele3:NO", "valv3:A", "blue", [] ],
+    [ "valv3:C", "esp:GND.1", "black", [] ],
+
+    [ "botao:1.l", "esp:13", "gray", [] ],
+    [ "botao:2.l", "esp:GND.1", "black", [] ]
+  ],
+  "dependencies": {}
+}

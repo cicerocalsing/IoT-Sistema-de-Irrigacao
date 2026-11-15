@@ -1,0 +1,31 @@
+Fase 3, etapa 3.2 - Wi-Fi + MQTT/TLS no firmware da estufa
+Data: 2026-11-15 | Wokwi (estufa1) e MQTTX (usuario servidor) lado a lado na tela
+O que mostra:
+- boot sem travar esperando a rede; Wi-Fi, NTP em segundo plano, TLS verificado;
+- "online" retido em estufa/1/status e as 3 assinaturas aceitas pela ACL;
+- recebimento: servidor/status (online -> "servidor ONLINE") e estufa/1/config ("teste");
+- conexao estavel com keep alive de 60 s e a aba do Wokwi visivel (D31).
+Antes da correcao (keep alive 15 s, aba do Wokwi em segundo plano), a conexao caia
+a cada 13-44 s com lastError=0 e o broker publicava o LWT "offline" (ver D31).
+
+=== No da estufa 1 — etapa 3.2 (rede) ===
+Boot: todos os reles DESLIGADOS (valvulas fechadas)
+Wi-Fi: conectando (sem travar o boot)...
+Wi-Fi: conectado, IP 10.10.0.2
+NTP: pedido enviado (a hora chega em segundo plano)
+MQTT: conectando a t204ad5a.ala.us-east-1.emqxsl.com:8883 como 'estufa1'...
+MQTT: CONECTADO (TLS com certificado verificado)
+MQTT: estufa/1/status = online (retido) ok
+MQTT: assinatura estufa/1/canteiro/+/valvula ok
+MQTT: assinatura estufa/1/config ok
+MQTT: assinatura servidor/status ok
+c1 theta=0.050 | c2 theta=0.239 | c3 theta=0.411 | ar 27.0 C 60.0 % | mqtt on | servidor offline
+c1 theta=0.050 | c2 theta=0.239 | c3 theta=0.411 | ar 27.0 C 60.0 % | mqtt on | servidor offline
+MQTT: recebido em servidor/status: online
+MQTT: servidor ONLINE
+c1 theta=0.050 | c2 theta=0.239 | c3 theta=0.411 | ar 27.0 C 60.0 % | mqtt on | servidor online
+c1 theta=0.050 | c2 theta=0.239 | c3 theta=0.411 | ar 27.0 C 60.0 % | mqtt on | servidor online
+MQTT: recebido em estufa/1/config: teste
+c1 theta=0.050 | c2 theta=0.239 | c3 theta=0.411 | ar 27.0 C 60.0 % | mqtt on | servidor online
+c1 theta=0.050 | c2 theta=0.239 | c3 theta=0.411 | ar 27.0 C 60.0 % | mqtt on | servidor online
+c1 theta=0.050 | c2 theta=0.239 | c3 theta=0.411 | ar 27.0 C 60.0 % | mqtt on | servidor online

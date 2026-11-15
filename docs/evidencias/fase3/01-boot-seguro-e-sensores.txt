@@ -1,0 +1,20 @@
+Fase 3, etapa 3.1 - boot seguro e leitura dos sensores (sem rede)
+Data: 2026-11-15 | Wokwi, projeto estufa1 | biblioteca DHT: Adafruit "DHT sensor library" 1.4.7
+O que mostra:
+- reles desligados no boot e teste em sequencia (LEDs azuis acenderam um de cada vez);
+- potenciometros convertidos em theta pela calibracao padrao (raw 0 -> 0.050; raw 4095 -> 0.500);
+- os potenciometros foram movidos durante a simulacao (3202 -> 0 / 1329 / 4095);
+- DHT22 lido corretamente (27.0 C, 60.0 %), sem TIMEOUT (a DHTesp 1.19 dava TIMEOUT continuo).
+
+=== No da estufa 1 — etapa 3.1 (sem rede) ===
+Boot: todos os reles DESLIGADOS (valvulas fechadas)
+Teste dos reles: tudo desligado por 2 s...
+Teste dos reles: canteiro 1 LIGADO
+Teste dos reles: canteiro 2 LIGADO
+Teste dos reles: canteiro 3 LIGADO
+Teste dos reles: fim (tudo desligado)
+c1 raw=3202 theta=0.402 | c2 raw=3202 theta=0.402 | c3 raw=3202 theta=0.402 | ar 27.0 C 60.0 % | botao solto
+c1 raw=3202 theta=0.402 | c2 raw=3202 theta=0.402 | c3 raw=3202 theta=0.402 | ar 27.0 C 60.0 % | botao solto
+c1 raw=3202 theta=0.402 | c2 raw=3202 theta=0.402 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=1329 theta=0.196 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=1329 theta=0.196 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto

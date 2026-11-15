@@ -1,0 +1,8 @@
+# Wokwi Library List
+# See https://docs.wokwi.com/guides/libraries
+
+# Bibliotecas do nó da estufa (versões fixas)
+MQTT@2.5.3
+ArduinoJson@7.4.3
+DHT sensor library@1.4.7
+Adafruit Unified Sensor@1.1.15

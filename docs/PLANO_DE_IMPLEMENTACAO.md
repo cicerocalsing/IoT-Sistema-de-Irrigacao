@@ -738,18 +738,22 @@ pedida no Grau B.
 
 ## 11. Cronograma
 
-Entrega e apresentação: **23/11/2026**. Dedicação prevista: ~7 h por semana.
-Motivos, cortes e ordem de corte em caso de atraso: ver **D24** em
-`docs/DECISOES.md`.
+Entrega e apresentação: **23/11/2026**. Replanejado em 15/11 com uma
+**versão reduzida** para a apresentação e lista de extras: ver **D29** em
+`docs/DECISOES.md` (substitui o calendário da D24).
 
 | Período | Fases | Marco |
 |---|---|---|
-| 7 a 9/11 | 0, 1, 2 | Repositório e contrato prontos; broker seguro testado; ESP32 do Wokwi publicando via TLS |
-| 10 a 16/11 | 3, 4, 5 | Firmware completo testado pelo MQTTX; InfluxDB e Grafana no Docker; dados gravados; simulador de nó pronto |
-| 17 a 20/11 | 6, 7, 8 | Escalonador de ponta a ponta; alertas; painéis |
-| 21 e 22/11 | 9, 10 | Roteiro de testes, evidências, documentação e ensaio da apresentação (22/11 é a folga) |
+| 7 a 14/11 | 0, 1, 2 | ✅ Repositório e contrato; broker seguro testado; ESP32 do Wokwi publicando via TLS |
+| 15 e 16/11 | 3 | Firmware da versão principal testado pelo MQTTX |
+| 17/11 | 4, 5 | InfluxDB e Grafana no Docker; serviço Python gravando os dados |
+| 18 e 19/11 | 6 | Escalonador de ponta a ponta (agrupamento e sequência) |
+| 20/11 | 8 | 3 painéis no Grafana |
+| 21/11 | 9 | Roteiro de testes e evidências |
+| 22/11 | 10 | README, ensaio da apresentação e folga |
 
-Fora do escopo por decisão de cronograma: rega noturna de emergência (D13).
+A Fase 7 (análise e alertas) e os demais itens ficam na lista de extras da
+D29. Fora do escopo: rega noturna de emergência (D13).
 
 ---
 

@@ -1,0 +1,21 @@
+Fase 3, etapa 3.1 - sensores lidos ao vivo e botao de reinicio (sem rede)
+Data: 2026-11-15 | Wokwi, projeto estufa1 | biblioteca DHT: Adafruit "DHT sensor library" 1.4.7
+O que mostra:
+- pot2 arrastado durante a simulacao: raw 1329 -> 2954 -> 1717, theta acompanha a reta de calibracao;
+- pot3 arrastado: 4095 -> 3286 (theta 0.500 -> 0.411);
+- botao "Reiniciar" pressionado: "botao APERTADO" e depois "solto" (INPUT_PULLUP: apertado = LOW);
+- DHT22 estavel em 27.0 C / 60.0 %, sem erro.
+
+c1 raw=   0 theta=0.050 | c2 raw=1329 theta=0.196 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=1481 theta=0.213 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=1869 theta=0.255 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=2258 theta=0.298 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=2450 theta=0.319 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=2954 theta=0.375 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=2334 theta=0.306 | c3 raw=4095 theta=0.500 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=2334 theta=0.306 | c3 raw=3483 theta=0.433 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=2334 theta=0.306 | c3 raw=3286 theta=0.411 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=2066 theta=0.277 | c3 raw=3286 theta=0.411 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=1717 theta=0.239 | c3 raw=3286 theta=0.411 | ar 27.0 C 60.0 % | botao solto
+c1 raw=   0 theta=0.050 | c2 raw=1717 theta=0.239 | c3 raw=3286 theta=0.411 | ar 27.0 C 60.0 % | botao APERTADO
+c1 raw=   0 theta=0.050 | c2 raw=1717 theta=0.239 | c3 raw=3286 theta=0.411 | ar 27.0 C 60.0 % | botao solto
