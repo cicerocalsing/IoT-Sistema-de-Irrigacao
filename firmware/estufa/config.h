@@ -59,7 +59,12 @@ const uint8_t PINO_BOTAO = 13;                              // botão de reiníc
 #define PADRAO_THETA_SECO 0.05f
 #define PADRAO_THETA_MOLHADO 0.50f
 
+// Histerese da demanda: depois de pedir água, o canteiro só "rearma" quando
+// theta sobe acima de theta_liga + HISTERESE_THETA (evita rajada por ruído).
+#define HISTERESE_THETA 0.01f
+
 // ---------------------------------------------------------------
 // Diagnóstico (só para a etapa 3.1; desligar depois)
 // ---------------------------------------------------------------
-#define TESTE_RELES 0   // 1 = no boot, acende cada relé por 1 s para conferir a polaridade
+#define THETA_AO_VIVO 1  // 1 = a cada 1 s, mostra os theta no serial QUANDO mudam (para os testes)
+#define TESTE_RELES 0  // 1 = no boot, acende cada relé por 1 s para conferir a polaridade

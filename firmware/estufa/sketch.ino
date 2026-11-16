@@ -1,5 +1,5 @@
 // Firmware do nó da estufa — versão principal (D29).
-// Etapa 3.2: boot seguro, sensores e conexão com o broker (Wi-Fi + MQTT/TLS).
+// Etapa 3.4: + config retida do servidor (validada; só versão maior).
 // Contrato das mensagens: docs/CONTRATO_MQTT.md
 
 #include <WiFi.h>
@@ -7,6 +7,7 @@
 #include <MQTT.h>
 #include <time.h>
 #include <DHT.h>   // Adafruit "DHT sensor library" (D30)
+#include <ArduinoJson.h>
 
 #include "config.h"
 #include "segredos.h"   // Wi-Fi e MQTT (só no Wokwi; fora do Git)
@@ -34,7 +35,40 @@ float umid_ar = NAN;
 
 DHT dht(PINO_DHT, DHT22);
 unsigned long ultima_leitura_dht = 0;
-unsigned long ultimo_print = 0;
+unsigned long ultimo_ciclo = 0;
+
+// Config em uso. Começa com os padrões (D18); na etapa 3.4 a config
+// retida do servidor sobrescreve estes valores.
+// Campos = contrato 4.6 (os de "leituras rápidas após irrigar" são extras
+// da D29 e ainda não são lidos).
+struct ConfigNo {
+    int versao;                       // 0 = padrão do firmware
+    int intervalo_leitura_s;
+    int reenvio_demanda_s;
+    int espera_pos_irrigacao_s;
+    int duracao_max_s;                // comando acima disso é recusado (3.5)
+    int offline_para_contingencia_s;  // usado na contingência (3.6)
+    float theta_liga[NUM_CANTEIROS];
+    float theta_emerg[NUM_CANTEIROS]; // contingência (3.6)
+    int tempo_irrigacao_s[NUM_CANTEIROS];
+    Calibracao cal[NUM_CANTEIROS];
+};
+ConfigNo cfg;
+
+// Config recebida: o callback só GUARDA o texto; o loop() processa
+char config_recebida[MQTT_TAMANHO_BUFFER + 1];
+bool config_pendente = false;
+
+// Estado da demanda de cada canteiro (histerese + espera)
+struct EstadoDemanda {
+    bool pedindo;                     // já cruzou o limiar e ainda não rearmou
+    unsigned long ultima_demanda_ms;  // para limitar o reenvio
+    bool em_espera;                   // logo depois de irrigar (ativado na 3.5)
+    unsigned long inicio_espera_ms;
+};
+EstadoDemanda demanda[NUM_CANTEIROS];
+
+unsigned long seq = 0;                // contador de mensagens de dados (contrato)
 
 // Rede
 WiFiClientSecure rede;                 // TCP cifrado (TLS)
@@ -135,6 +169,11 @@ void ler_ar_se_possivel() {
 void topico_status(char* buf, size_t n)        { snprintf(buf, n, "estufa/%d/status", ESTUFA_ID); }
 void topico_config(char* buf, size_t n)        { snprintf(buf, n, "estufa/%d/config", ESTUFA_ID); }
 void topico_comandos(char* buf, size_t n)      { snprintf(buf, n, "estufa/%d/canteiro/+/valvula", ESTUFA_ID); }
+void topico_telemetria(char* buf, size_t n)    { snprintf(buf, n, "estufa/%d/telemetria", ESTUFA_ID); }
+// c = 0..2 no código, 1..3 no tópico; sufixo = "umidade" ou "demanda"
+void topico_canteiro(char* buf, size_t n, int c, const char* sufixo) {
+    snprintf(buf, n, "estufa/%d/canteiro/%d/%s", ESTUFA_ID, c + 1, sufixo);
+}
 const char* TOPICO_SERVIDOR_STATUS = "servidor/status";
 
 // =================================================================
@@ -149,8 +188,19 @@ void ao_receber_mensagem(String& topico, String& payload) {
     if (topico == TOPICO_SERVIDOR_STATUS) {
         servidor_online = (payload == "online");
         Serial.printf("MQTT: servidor %s\n", servidor_online ? "ONLINE" : "OFFLINE");
+        return;
     }
-    // Etapas 3.4 e 3.5: config e comandos de válvula serão tratados aqui.
+
+    char t_config[40];
+    topico_config(t_config, sizeof(t_config));
+    if (topico == t_config) {
+        // Só anota o recado: validar e aplicar fica para o loop()
+        strncpy(config_recebida, payload.c_str(), sizeof(config_recebida) - 1);
+        config_recebida[sizeof(config_recebida) - 1] = '\0';
+        config_pendente = true;
+        return;
+    }
+    // Etapa 3.5: comandos de válvula serão tratados aqui.
 }
 
 // Começa a conectar e volta na hora: quem acompanha é o loop()
@@ -251,6 +301,235 @@ void manter_rede() {
 }
 
 // =================================================================
+// Publicação de dados (contrato 4.1, 4.2 e 4.3)
+// =================================================================
+
+// Número com casas fixas no JSON (0.274 em vez de 0.273999989).
+// NAN vira null: o servidor sabe que não houve leitura válida.
+void definir_numero(JsonDocument& doc, const char* campo, float valor, int casas) {
+    if (isnan(valor)) doc[campo] = nullptr;
+    else              doc[campo] = serialized(String(valor, casas));
+}
+
+// Carimba o seq, serializa e publica (nunca retido). Devolve true se saiu.
+bool publicar(const char* topico, JsonDocument& doc, int qos) {
+    seq++;
+    doc["seq"] = seq;
+    char payload[200];
+    serializeJson(doc, payload, sizeof(payload));
+    bool ok = mqtt.publish(topico, payload, false, qos);
+    if (!ok) Serial.printf("MQTT: FALHOU ao publicar em %s\n", topico);
+    return ok;
+}
+
+void publicar_telemetria() {
+    JsonDocument doc;
+    definir_numero(doc, "temp_c", temp_c, 1);
+    definir_numero(doc, "umid_ar", umid_ar, 1);
+    doc["modo"] = "normal";              // "contingencia" na etapa 3.6
+    doc["uptime_s"] = millis() / 1000;
+    doc["versao_config"] = cfg.versao;
+    char t[40];
+    topico_telemetria(t, sizeof(t));
+    publicar(t, doc, 0);                 // QoS 0: a próxima substitui
+}
+
+void publicar_umidade(int c) {
+    JsonDocument doc;
+    definir_numero(doc, "theta", theta_atual[c], 3);
+    doc["raw"] = raw_atual[c];
+    char t[48];
+    topico_canteiro(t, sizeof(t), c, "umidade");
+    publicar(t, doc, 0);
+}
+
+void publicar_demanda(int c) {
+    float liga = cfg.theta_liga[c];
+    JsonDocument doc;
+    definir_numero(doc, "theta", theta_atual[c], 3);
+    definir_numero(doc, "theta_liga", liga, 3);
+    definir_numero(doc, "deficit", max(0.0f, liga - theta_atual[c]), 3);
+    char t[48];
+    topico_canteiro(t, sizeof(t), c, "demanda");
+    bool ok = publicar(t, doc, 1);       // QoS 1: o pedido precisa chegar
+    Serial.printf("Demanda c%d: theta %.3f < liga %.3f -> publicada %s\n",
+                  c + 1, theta_atual[c], liga, ok ? "ok" : "FALHOU");
+}
+
+// Decide se o canteiro c pede água agora (histerese + reenvio + espera)
+void avaliar_demanda(int c) {
+    EstadoDemanda& d = demanda[c];
+    float liga = cfg.theta_liga[c];
+
+    // Logo depois de irrigar a água ainda está infiltrando: não pede
+    if (d.em_espera) {
+        if (millis() - d.inicio_espera_ms < cfg.espera_pos_irrigacao_s * 1000UL) return;
+        d.em_espera = false;
+        d.pedindo = false;   // recomeça do zero depois da espera
+    }
+
+    if (theta_atual[c] < liga) {
+        bool cruzou_agora = !d.pedindo;
+        bool hora_de_reenviar = d.pedindo &&
+            millis() - d.ultima_demanda_ms >= cfg.reenvio_demanda_s * 1000UL;
+        if (cruzou_agora || hora_de_reenviar) {
+            publicar_demanda(c);
+            d.pedindo = true;
+            // Horário do INÍCIO do ciclo: com millis() aqui (alguns ms depois),
+            // o reenvio de 60 s escorregava para o ciclo seguinte (70 s).
+            d.ultima_demanda_ms = ultimo_ciclo;
+        }
+    } else if (d.pedindo && theta_atual[c] >= liga + HISTERESE_THETA) {
+        d.pedindo = false;   // subiu com folga: rearma para o próximo cruzamento
+        Serial.printf("Demanda c%d: theta %.3f acima de liga + histerese -> rearmado\n",
+                      c + 1, theta_atual[c]);
+    }
+}
+
+// Um ciclo a cada intervalo_leitura_s: lê, publica e avalia as demandas
+void ciclo_de_leitura() {
+    ler_umidade_canteiros();
+
+    Serial.printf("Leitura: c1 %.3f | c2 %.3f | c3 %.3f | ar %.1f C %.1f %% | servidor %s",
+                  theta_atual[0], theta_atual[1], theta_atual[2], temp_c, umid_ar,
+                  servidor_online ? "online" : "offline");
+
+    if (!mqtt.connected()) {   // sem broker: só lê (contingência na 3.6)
+        Serial.println(" | mqtt off, nada publicado");
+        return;
+    }
+    unsigned long seq_inicio = seq + 1;
+    publicar_telemetria();
+    for (int c = 0; c < NUM_CANTEIROS; c++) publicar_umidade(c);
+    Serial.printf(" | publicado seq %lu-%lu\n", seq_inicio, seq);
+
+    for (int c = 0; c < NUM_CANTEIROS; c++) avaliar_demanda(c);
+}
+
+// =================================================================
+// Config do servidor (contrato 4.6)
+// =================================================================
+
+// Lê um inteiro obrigatório dentro de [minimo, maximo]. Se faltar, vier com
+// tipo errado ou fora da faixa, anota o motivo e devolve false.
+bool ler_int(JsonVariantConst v, const char* nome, int minimo, int maximo,
+             int& destino, String& motivo) {
+    if (!v.is<int>()) { motivo = String(nome) + " ausente ou nao inteiro"; return false; }
+    int x = v.as<int>();
+    if (x < minimo || x > maximo) { motivo = String(nome) + " fora da faixa"; return false; }
+    destino = x;
+    return true;
+}
+
+bool ler_float(JsonVariantConst v, const char* nome, float minimo, float maximo,
+               float& destino, String& motivo) {
+    if (!v.is<float>()) { motivo = String(nome) + " ausente ou nao numerico"; return false; }
+    float x = v.as<float>();
+    if (x < minimo || x > maximo) { motivo = String(nome) + " fora da faixa"; return false; }
+    destino = x;
+    return true;
+}
+
+// Monta a config NOVA numa cópia. Só se TUDO for válido ela substitui a
+// atual: nunca fica "meio aplicada" (metade nova, metade velha).
+bool validar_config(JsonDocument& doc, ConfigNo& nova, String& motivo) {
+    if (!ler_int(doc["versao"], "versao", 1, 1000000, nova.versao, motivo)) return false;
+    if (!ler_int(doc["intervalo_leitura_s"], "intervalo_leitura_s", 1, 3600, nova.intervalo_leitura_s, motivo)) return false;
+    if (!ler_int(doc["reenvio_demanda_s"], "reenvio_demanda_s", 1, 86400, nova.reenvio_demanda_s, motivo)) return false;
+    if (!ler_int(doc["espera_pos_irrigacao_s"], "espera_pos_irrigacao_s", 0, 86400, nova.espera_pos_irrigacao_s, motivo)) return false;
+    if (!ler_int(doc["duracao_max_s"], "duracao_max_s", 1, 3600, nova.duracao_max_s, motivo)) return false;
+    if (!ler_int(doc["offline_para_contingencia_s"], "offline_para_contingencia_s", 1, 86400, nova.offline_para_contingencia_s, motivo)) return false;
+
+    JsonArrayConst lista = doc["canteiros"].as<JsonArrayConst>();
+    if (lista.isNull() || lista.size() != NUM_CANTEIROS) {
+        motivo = "canteiros ausente ou sem 3 itens";
+        return false;
+    }
+    bool visto[NUM_CANTEIROS] = {false, false, false};
+    for (JsonObjectConst item : lista) {
+        int numero;
+        if (!ler_int(item["c"], "c", 1, NUM_CANTEIROS, numero, motivo)) return false;
+        int c = numero - 1;
+        if (visto[c]) { motivo = "canteiro repetido"; return false; }
+        visto[c] = true;
+
+        if (!ler_float(item["theta_liga"], "theta_liga", 0, 1, nova.theta_liga[c], motivo)) return false;
+        if (!ler_float(item["theta_emerg"], "theta_emerg", 0, 1, nova.theta_emerg[c], motivo)) return false;
+        if (nova.theta_emerg[c] >= nova.theta_liga[c]) { motivo = "theta_emerg >= theta_liga"; return false; }
+        if (!ler_int(item["tempo_irrigacao_s"], "tempo_irrigacao_s", 1, nova.duracao_max_s, nova.tempo_irrigacao_s[c], motivo)) return false;
+
+        Calibracao& cal = nova.cal[c];
+        if (!ler_int(item["raw_seco"], "raw_seco", 0, 4095, cal.raw_seco, motivo)) return false;
+        if (!ler_int(item["raw_molhado"], "raw_molhado", 0, 4095, cal.raw_molhado, motivo)) return false;
+        if (cal.raw_seco == cal.raw_molhado) { motivo = "raw_seco == raw_molhado"; return false; }
+        if (!ler_float(item["theta_seco"], "theta_seco", 0, 1, cal.theta_seco, motivo)) return false;
+        if (!ler_float(item["theta_molhado"], "theta_molhado", 0, 1, cal.theta_molhado, motivo)) return false;
+    }
+    return true;   // 3 itens, nenhum repetido => c = 1, 2 e 3 presentes
+}
+
+void processar_config(const char* texto) {
+    JsonDocument doc;
+    DeserializationError erro = deserializeJson(doc, texto);
+    if (erro) {
+        Serial.printf("Config: IGNORADA (JSON invalido: %s). Mantida a versao %d\n",
+                      erro.c_str(), cfg.versao);
+        return;
+    }
+
+    ConfigNo nova = cfg;   // cópia; só vira a oficial se tudo passar
+    String motivo;
+    if (!validar_config(doc, nova, motivo)) {
+        Serial.printf("Config: IGNORADA (%s). Mantida a versao %d\n", motivo.c_str(), cfg.versao);
+        return;
+    }
+    if (nova.versao <= cfg.versao) {
+        Serial.printf("Config: IGNORADA (versao %d nao e maior que a atual %d)\n",
+                      nova.versao, cfg.versao);
+        return;
+    }
+
+    cfg = nova;   // aplica tudo de uma vez
+    for (int c = 0; c < NUM_CANTEIROS; c++) calibracao[c] = cfg.cal[c];
+    // (Preferences/gravação na flash é um extra da D29: após reiniciar, o nó
+    //  recebe de novo a config RETIDA assim que assina o tópico.)
+
+    Serial.printf("Config: APLICADA versao %d | leitura %d s, reenvio %d s, espera %d s, "
+                  "duracao max %d s, contingencia apos %d s\n",
+                  cfg.versao, cfg.intervalo_leitura_s, cfg.reenvio_demanda_s,
+                  cfg.espera_pos_irrigacao_s, cfg.duracao_max_s, cfg.offline_para_contingencia_s);
+    for (int c = 0; c < NUM_CANTEIROS; c++) {
+        Serial.printf("  c%d: liga %.3f | emerg %.3f | irrigacao %d s | raw %d..%d -> theta %.2f..%.2f\n",
+                      c + 1, cfg.theta_liga[c], cfg.theta_emerg[c], cfg.tempo_irrigacao_s[c],
+                      cfg.cal[c].raw_seco, cfg.cal[c].raw_molhado,
+                      cfg.cal[c].theta_seco, cfg.cal[c].theta_molhado);
+    }
+}
+
+// Diagnóstico dos testes: o controle deslizante do Wokwi não mostra número.
+// A cada 1 s, imprime os theta só se algum mudou (parado = silêncio).
+#if THETA_AO_VIVO
+void mostrar_theta_ao_vivo() {
+    static unsigned long ultimo = 0;
+    static float mostrado[NUM_CANTEIROS] = {-1, -1, -1};
+    if (millis() - ultimo < 1000) return;
+    ultimo = millis();
+
+    bool mudou = false;
+    float agora[NUM_CANTEIROS];
+    for (int c = 0; c < NUM_CANTEIROS; c++) {
+        agora[c] = raw_para_theta(ler_raw_medio(PINOS_SENSOR[c]), calibracao[c]);
+        if (fabsf(agora[c] - mostrado[c]) >= 0.002f) mudou = true;
+    }
+    if (!mudou) return;
+    Serial.printf("  ao vivo: c1 %.3f | c2 %.3f | c3 %.3f   (liga %.3f, rearma >= %.3f)\n",
+                  agora[0], agora[1], agora[2],
+                  cfg.theta_liga[1], cfg.theta_liga[1] + HISTERESE_THETA);
+    for (int c = 0; c < NUM_CANTEIROS; c++) mostrado[c] = agora[c];
+}
+#endif
+
+// =================================================================
 // setup() e loop()
 // =================================================================
 
@@ -259,15 +538,27 @@ void setup() {
 
     Serial.begin(115200);
     delay(100);
-    Serial.printf("\n=== No da estufa %d — etapa 3.2 (rede) ===\n", ESTUFA_ID);
+    Serial.printf("\n=== No da estufa %d — etapa 3.4 (config do servidor) ===\n", ESTUFA_ID);
     Serial.println("Boot: todos os reles DESLIGADOS (valvulas fechadas)");
 
     pinMode(PINO_BOTAO, INPUT_PULLUP);   // solto = HIGH, apertado = LOW
     dht.begin();
 
+    // Config padrão (D18) até chegar a do servidor (etapa 3.4)
+    cfg.versao = 0;
+    cfg.intervalo_leitura_s = PADRAO_INTERVALO_LEITURA_S;
+    cfg.reenvio_demanda_s = PADRAO_REENVIO_DEMANDA_S;
+    cfg.espera_pos_irrigacao_s = PADRAO_ESPERA_POS_IRRIGACAO_S;
+    cfg.duracao_max_s = PADRAO_DURACAO_MAX_S;
+    cfg.offline_para_contingencia_s = PADRAO_OFFLINE_PARA_CONTINGENCIA_S;
     for (int c = 0; c < NUM_CANTEIROS; c++) {
-        calibracao[c] = {PADRAO_RAW_SECO, PADRAO_RAW_MOLHADO,
-                         PADRAO_THETA_SECO, PADRAO_THETA_MOLHADO};
+        cfg.cal[c] = {PADRAO_RAW_SECO, PADRAO_RAW_MOLHADO,
+                      PADRAO_THETA_SECO, PADRAO_THETA_MOLHADO};
+        cfg.theta_liga[c] = PADRAO_THETA_LIGA;
+        cfg.theta_emerg[c] = PADRAO_THETA_EMERG;
+        cfg.tempo_irrigacao_s[c] = PADRAO_TEMPO_IRRIGACAO_S;
+        calibracao[c] = cfg.cal[c];
+        demanda[c] = {false, 0, false, 0};
     }
 
 #if TESTE_RELES
@@ -285,16 +576,19 @@ void setup() {
 void loop() {
     mqtt.loop();     // mantém a conexão viva e entrega mensagens recebidas
     manter_rede();
+
+    if (config_pendente) {   // recado deixado pelo callback
+        config_pendente = false;
+        processar_config(config_recebida);
+    }
     ler_ar_se_possivel();
 
-    // Até a etapa 3.3 (telemetria), só imprime as leituras a cada 10 s
-    if (millis() - ultimo_print >= PADRAO_INTERVALO_LEITURA_S * 1000UL) {
-        ultimo_print = millis();
-        ler_umidade_canteiros();
-        for (int c = 0; c < NUM_CANTEIROS; c++) {
-            Serial.printf("c%d theta=%.3f | ", c + 1, theta_atual[c]);
-        }
-        Serial.printf("ar %.1f C %.1f %% | mqtt %s | servidor %s\n", temp_c, umid_ar,
-                      mqtt.connected() ? "on" : "off", servidor_online ? "online" : "offline");
+#if THETA_AO_VIVO
+    mostrar_theta_ao_vivo();
+#endif
+
+    if (millis() - ultimo_ciclo >= cfg.intervalo_leitura_s * 1000UL) {
+        ultimo_ciclo = millis();
+        ciclo_de_leitura();
     }
 }

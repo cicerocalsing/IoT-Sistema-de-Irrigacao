@@ -1,0 +1,29 @@
+Fase 3, etapa 3.3 - rearme da demanda (histerese)
+Data: 2026-11-16 | Wokwi (estufa1) e MQTTX lado a lado
+Firmware: versao ANTERIOR a correcao do reenvio (reenvio a cada 70 s em vez de 60 s)
+O que mostra:
+- c2 abaixo do limiar e "pedindo": 0.108 -> 0.177 (ainda < 0.200) NAO gera demanda nova;
+- c2 sobe para 0.236 (>= 0.200 + 0.010): "rearmado";
+- c2 desce para 0.050: demanda nova NA HORA (seq 111), sem esperar o reenvio;
+- queda isolada da conexao (lastError=0, uptime 169 s) com reconexao automatica em
+  poucos segundos e publicacao retomada (seq continua: 59 -> 60) - ver D31.
+Nao coberto aqui: a faixa da histerese (theta entre 0.200 e 0.210 sem rearmar) e o
+reenvio de 60 s apos a correcao.
+
+Leitura: c1 0.081 | c2 0.099 | c3 0.402 | ... | publicado seq 51-54
+Demanda c2: theta 0.099 < liga 0.200 -> publicada ok
+Leitura: c1 0.081 | c2 0.099 | c3 0.402 | ... | publicado seq 56-59
+MQTT: conexao PERDIDA (lastError=0, TLS 48: UNKNOWN ERROR CODE (0030), uptime 169 s)
+MQTT: CONECTADO (TLS com certificado verificado)
+Leitura: c1 0.116 | c2 0.156 | c3 0.402 | ... | publicado seq 60-63
+Demanda c1: theta 0.116 < liga 0.200 -> publicada ok
+Leitura: c1 0.116 | c2 0.108 | c3 0.402 | ... | publicado seq 65-68
+(...)
+Leitura: c1 0.116 | c2 0.108 | c3 0.402 | ... | publicado seq 77-80
+Demanda c2: theta 0.108 < liga 0.200 -> publicada ok
+(...)
+Leitura: c1 0.116 | c2 0.177 | c3 0.402 | ... | publicado seq 99-102
+Leitura: c1 0.116 | c2 0.236 | c3 0.402 | ... | publicado seq 103-106
+Demanda c2: theta 0.236 acima de liga + histerese -> rearmado
+Leitura: c1 0.116 | c2 0.050 | c3 0.402 | ... | publicado seq 107-110
+Demanda c2: theta 0.050 < liga 0.200 -> publicada ok

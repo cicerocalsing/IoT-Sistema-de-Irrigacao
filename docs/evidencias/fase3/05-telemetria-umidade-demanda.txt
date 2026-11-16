@@ -1,0 +1,36 @@
+Fase 3, etapa 3.3 - telemetria, umidade e demanda
+Data: 2026-11-16 | Wokwi (estufa1) e MQTTX (usuario servidor, assinando estufa/#) lado a lado
+O que mostra:
+- a cada ciclo (10 s simulados, ~15 s reais): telemetria + 3 umidades, QoS 0, seq de 1 em 1;
+- temp_c/umid_ar com 1 casa, theta com 3 casas, versao_config 0 (config padrao);
+- demanda c1 (theta 0.081 < 0.200) publicada UMA vez (seq 5), QoS 1, deficit 0.119;
+  sem rajada nos ciclos seguintes; reenvio no seq 34 (70 s depois: atraso de um ciclo,
+  corrigido depois deste teste - o reenvio passa a usar o inicio do ciclo);
+- c2 cruzou o limiar (0.402 -> 0.099): uma demanda nova (seq 55);
+- Wi-Fi: primeira tentativa falhou (estado 0) e o no tentou de novo sozinho (D31).
+
+--- Serial ---
+Wi-Fi: conectando (sem travar o boot)...
+Leitura: c1 0.081 | c2 0.402 | c3 0.402 | ar 27.0 C 60.0 % | servidor offline | mqtt off, nada publicado
+Wi-Fi: ainda sem conexao (estado 0); tentando de novo
+Leitura: c1 0.081 | c2 0.402 | c3 0.402 | ar 27.0 C 60.0 % | servidor offline | mqtt off, nada publicado
+Wi-Fi: conectado, IP 10.10.0.2
+MQTT: CONECTADO (TLS com certificado verificado)
+Leitura: c1 0.081 | c2 0.402 | c3 0.402 | ar 27.0 C 60.0 % | servidor offline | publicado seq 1-4
+Demanda c1: theta 0.081 < liga 0.200 -> publicada ok
+Leitura: ... | publicado seq 6-9
+(... 6 ciclos sem nova demanda ...)
+Leitura: ... | publicado seq 30-33
+Demanda c1: theta 0.081 < liga 0.200 -> publicada ok
+Leitura: ... | publicado seq 35-38
+(...)
+Leitura: c1 0.081 | c2 0.099 | c3 0.402 | ar 27.0 C 60.0 % | servidor offline | publicado seq 51-54
+Demanda c2: theta 0.099 < liga 0.200 -> publicada ok
+
+--- MQTTX (trechos) ---
+estufa/1/telemetria QoS 0: {"temp_c":27.0,"umid_ar":60.0,"modo":"normal","uptime_s":30,"versao_config":0,"seq":1}
+estufa/1/canteiro/1/umidade QoS 0: {"theta":0.081,"raw":280,"seq":2}
+estufa/1/canteiro/2/umidade QoS 0: {"theta":0.402,"raw":3202,"seq":3}
+estufa/1/canteiro/3/umidade QoS 0: {"theta":0.402,"raw":3202,"seq":4}
+estufa/1/canteiro/1/demanda QoS 1: {"theta":0.081,"theta_liga":0.200,"deficit":0.119,"seq":5}
+estufa/1/telemetria QoS 0: {"temp_c":27.0,"umid_ar":60.0,"modo":"normal","uptime_s":40,"versao_config":0,"seq":6}

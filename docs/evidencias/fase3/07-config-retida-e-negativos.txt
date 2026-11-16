@@ -1,0 +1,38 @@
+Fase 3, etapa 3.4 - config retida do servidor (contrato 4.6)
+Data: 2026-11-16 | Wokwi (estufa1) e MQTTX (usuario servidor) lado a lado
+Config v1 publicada antes, RETIDA, com os limiares FAO-56 (0.316 / 0.260 / 0.204).
+O que mostra:
+- retencao: no boot, sem ninguem publicar, o broker entrega a config v1 logo apos a
+  assinatura e o no aplica (a config sobrevive ao reinicio mesmo sem Preferences);
+- os limiares novos ja valem no primeiro ciclo (c1 0.116 < 0.316; c2 0.050 < 0.260);
+- N1: mesma versao 1 de novo -> IGNORADA (nao e maior);
+- N2: versao 2 com 1 canteiro so -> IGNORADA, mantida a versao 1;
+- N3: JSON quebrado -> IGNORADA (IncompleteInput), mantida a versao 1.
+Negativos publicados SEM retencao, para nao substituir a config valida guardada no broker.
+
+=== No da estufa 1 — etapa 3.4 (config do servidor) ===
+Boot: todos os reles DESLIGADOS (valvulas fechadas)
+Wi-Fi: conectando (sem travar o boot)...
+  ao vivo: c1 0.116 | c2 0.050 | c3 0.402   (liga 0.200, rearma >= 0.210)
+Wi-Fi: conectado, IP 10.10.0.2
+MQTT: CONECTADO (TLS com certificado verificado)
+MQTT: estufa/1/status = online (retido) ok
+MQTT: assinatura estufa/1/canteiro/+/valvula ok
+MQTT: assinatura estufa/1/config ok
+MQTT: recebido em estufa/1/config: {"versao":1, ... (config v1 retida) ...}
+MQTT: assinatura servidor/status ok
+Config: APLICADA versao 1 | leitura 10 s, reenvio 60 s, espera 90 s, duracao max 60 s, contingencia apos 30 s
+  c1: liga 0.316 | emerg 0.266 | irrigacao 20 s | raw 0..4095 -> theta 0.05..0.50
+  c2: liga 0.260 | emerg 0.210 | irrigacao 25 s | raw 0..4095 -> theta 0.05..0.50
+  c3: liga 0.204 | emerg 0.154 | irrigacao 30 s | raw 0..4095 -> theta 0.05..0.50
+Leitura: c1 0.116 | c2 0.050 | c3 0.402 | ar 27.0 C 60.0 % | servidor offline | publicado seq 1-4
+Demanda c1: theta 0.116 < liga 0.316 -> publicada ok
+Demanda c2: theta 0.050 < liga 0.260 -> publicada ok
+Leitura: ... | publicado seq 7-10
+MQTT: recebido em estufa/1/config: {"versao":1, ... (mesma mensagem) ...}
+Config: IGNORADA (versao 1 nao e maior que a atual 1)
+MQTT: recebido em estufa/1/config: {"versao":2, ... "canteiros":[{"c":1, ...}]}
+Config: IGNORADA (canteiros ausente ou sem 3 itens). Mantida a versao 1
+Leitura: ... | publicado seq 11-14
+MQTT: recebido em estufa/1/config: {"versao":2,"intervalo_leitura_s":
+Config: IGNORADA (JSON invalido: IncompleteInput). Mantida a versao 1
