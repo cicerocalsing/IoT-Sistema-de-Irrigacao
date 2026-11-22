@@ -1,0 +1,61 @@
+Fase 3, etapa 3.6 - contingencia e botao de reinicio
+Data: 2026-11-22 | Wokwi (estufa1) e MQTTX (usuario servidor) lado a lado
+servidor/status simulado no MQTTX (online/offline, retido). Config v1 retida.
+
+PASSOU:
+- servidor offline -> 3 ciclos (30 s) depois: "Modo: CONTINGENCIA (servidor offline ha 30 s)";
+  telemetria com modo contingencia; nenhuma demanda publicada;
+- contingencia irriga sozinha abaixo de theta_emerg, uma valvula por vez:
+  c1 0.094 < 0.266 -> ct-331-c1 por 20 s; depois c3 0.068 < 0.154 -> ct-361-c3 por 30 s;
+  status publicados com origem "contingencia" (broker no ar);
+- servidor online -> "Modo: NORMAL"; demandas voltam;
+- espera pos-irrigacao: c1 em 0.302 < liga 0.316 so pediu agua 4 ciclos depois,
+  ao fim dos 90 s de espera da irrigacao de contingencia;
+- botao segurado com c1 aberto -> "REINICIANDO" -> rst:0xc (SW_CPU_RESET) ->
+  "todos os reles DESLIGADOS";
+- negativo acidental: texto "servidor/status = online" publicado no topico da valvula
+  -> rejeitado / mensagem_invalida;
+- caminho "sem broker": status "NAO publicado (sem broker)" (so no serial, D29).
+
+BUG ENCONTRADO E CORRIGIDO:
+- depois do ESP.restart() o no entrou em contingencia LOGO no boot
+  ("sem broker ha 30 s") e reabriu o c1 com a config padrao (emerg 0.150).
+  Causa: no Wokwi o ESP.restart() nao zera o millis() (ids ct-571 antes e ct-577
+  depois do reinicio) e o codigo supunha ultimo_contato_ok_ms = 0 no boot.
+  Correcao: ultimo_contato_ok_ms = millis() no setup(). Reteste em 10-reinicio-reteste.txt.
+- observado tambem: um comando JSON publicado por engano em servidor/status (retido)
+  foi tratado como "OFFLINE" (qualquer texto diferente de "online" = offline: lado seguro).
+
+--- Serial (trechos) ---
+MQTT: recebido em servidor/status: offline
+MQTT: servidor OFFLINE
+Leitura: ... | servidor offline | publicado seq 98-101
+Leitura: ... | servidor offline | publicado seq 102-105
+Leitura: ... | servidor offline | publicado seq 106-109
+Modo: CONTINGENCIA (servidor offline ha 30 s): irrigo sozinho abaixo de theta_emerg
+Leitura: c1 0.094 | c2 0.402 | c3 0.402 | ... | publicado seq 130-133 | CONTINGENCIA
+Contingencia c1: theta 0.094 < emerg 0.266 -> ABRINDO por 20 s (id ct-331-c1)
+Valvula c1: aberta (id ct-331-c1) -> status publicado
+Valvula c1: fechada (id ct-331-c1) -> status publicado
+Valvula c1: espera de 90 s antes de nova demanda
+Leitura: c1 0.094 | c2 0.402 | c3 0.068 | ... | publicado seq 144-147 | CONTINGENCIA
+Contingencia c3: theta 0.068 < emerg 0.154 -> ABRINDO por 30 s (id ct-361-c3)
+Valvula c3: aberta (id ct-361-c3) -> status publicado
+Valvula c3: fechada (id ct-361-c3) -> status publicado
+MQTT: recebido em servidor/status: online
+MQTT: servidor ONLINE
+Modo: NORMAL (broker e servidor de volta)
+Leitura: c1 0.302 | c2 0.402 | c3 0.276 | ... | publicado seq 170-173
+(... 3 ciclos em espera ...)
+Demanda c1: theta 0.302 < liga 0.316 -> publicada ok
+(...)
+Contingencia c1: theta 0.050 < emerg 0.266 -> ABRINDO por 20 s (id ct-571-c1)
+Valvula c1: aberta (id ct-571-c1) -> status publicado
+Botao: REINICIANDO o no (as valvulas fecham no boot)
+rst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+=== No da estufa 1 — etapa 3.6 (contingencia e botao) ===
+Boot: todos os reles DESLIGADOS (valvulas fechadas)
+Wi-Fi: conectando (sem travar o boot)...
+Modo: CONTINGENCIA (sem broker ha 30 s): irrigo sozinho abaixo de theta_emerg   <- BUG
+Contingencia c1: theta 0.050 < emerg 0.150 -> ABRINDO por 20 s (id ct-577-c1)   <- BUG
+Valvula c1: aberta (id ct-577-c1) -> status NAO publicado (sem broker)

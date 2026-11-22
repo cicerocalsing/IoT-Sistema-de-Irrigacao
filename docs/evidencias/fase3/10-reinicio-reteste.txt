@@ -1,0 +1,46 @@
+Fase 3, etapa 3.6 - reteste do reinicio (depois da correcao do millis) e do servidor/status
+Data: 2026-11-22 | Wokwi (estufa1) e MQTTX (usuario servidor) lado a lado
+O que mostra:
+- servidor/status = "online" publicado pelo MQTTX no Windows chega com 8 bytes:
+  "online\r\n" (quebra de linha do Windows). Antes o no comparava o texto exato e lia
+  OFFLINE; agora limpa as pontas (trim) e le ONLINE (6 bytes apos limpar);
+- o "online" RETIDO substituiu o JSON publicado por engano no topico e chega a cada boot;
+- comando r01 abre o c1 por 40 s; botao segurado com o LED aceso -> REINICIANDO ->
+  SW_CPU_RESET -> "todos os reles DESLIGADOS";
+- depois do reinicio NAO entra em contingencia no boot (bug da evidencia 09 corrigido:
+  a contagem de 30 s comeca no setup(), sem supor millis() = 0);
+- observacao para o servidor (Fases 5/6): o comando r01 foi "aberta" e nunca terá
+  "fechada" (o reinicio fechou a valvula sem publicar). O servidor deve tratar o reinicio
+  (seq volta a 1 e uptime diminui, D17) como "todas as valvulas fechadas".
+- nesta rodada nao houve o crash "assert failed ... :1278" visto uma vez antes (D33).
+
+=== No da estufa 1 — etapa 3.6 (contingencia e botao) ===
+Boot: todos os reles DESLIGADOS (valvulas fechadas)
+Wi-Fi: conectado, IP 10.10.0.2
+MQTT: CONECTADO (TLS com certificado verificado)
+Config: APLICADA versao 1 | ...
+Leitura: c1 0.050 | c2 0.402 | c3 0.276 | ar 27.0 C 60.0 % | servidor offline | publicado seq 1-4
+MQTT: recebido em servidor/status: online
+
+MQTT: servidor ONLINE (texto "online": 8 bytes recebidos, 6 apos limpar)
+Demanda c1: theta 0.050 < liga 0.316 -> publicada ok
+Leitura: ... | servidor online | publicado seq 6-9
+MQTT: recebido em estufa/1/canteiro/1/valvula: {"id_cmd":"r01","acao":"abrir","duracao_s":40}
+Valvula c1: ABRINDO por 40 s (id r01)
+Valvula c1: aberta (id r01) -> status publicado
+Leitura: ... | servidor online | publicado seq 11-14
+Botao: REINICIANDO o no (as valvulas fecham no boot)
+rst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+=== No da estufa 1 — etapa 3.6 (contingencia e botao) ===
+Boot: todos os reles DESLIGADOS (valvulas fechadas)
+Wi-Fi: conectando (sem travar o boot)...
+Leitura: c1 0.050 | c2 0.402 | c3 0.276 | ... | servidor offline | mqtt off, nada publicado
+Wi-Fi: conectado, IP 10.10.0.2
+MQTT: CONECTADO (TLS com certificado verificado)
+Config: APLICADA versao 1 | ...
+Leitura: ... | servidor offline | publicado seq 1-4
+MQTT: recebido em servidor/status: online
+
+MQTT: servidor ONLINE (texto "online": 8 bytes recebidos, 6 apos limpar)
+Demanda c1: theta 0.050 < liga 0.316 -> publicada ok
+Leitura: ... | servidor online | publicado seq 6-9

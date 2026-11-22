@@ -64,6 +64,18 @@ const uint8_t PINO_BOTAO = 13;                              // botão de reiníc
 #define HISTERESE_THETA 0.01f
 
 // ---------------------------------------------------------------
+// Comandos de válvula (contrato 4.4)
+// ---------------------------------------------------------------
+#define IDS_LEMBRADOS 10          // últimos id_cmd guardados para descartar repetidos
+#define TAMANHO_ID_CMD 32         // máximo de caracteres de um id_cmd
+#define FILA_COMANDOS 4           // comandos recebidos esperando o loop() processar
+
+// ---------------------------------------------------------------
+// Botão de reinício
+// ---------------------------------------------------------------
+#define BOTAO_SEGURAR_MS 200      // apertado por este tempo = reinicia (ignora ruído)
+
+// ---------------------------------------------------------------
 // Diagnóstico (só para a etapa 3.1; desligar depois)
 // ---------------------------------------------------------------
 #define THETA_AO_VIVO 1  // 1 = a cada 1 s, mostra os theta no serial QUANDO mudam (para os testes)

@@ -1,0 +1,45 @@
+Fase 3, etapa 3.5 - comando de valvula (contrato 4.4 e 4.5)
+Data: 2026-11-22 | Wokwi (estufa1) e MQTTX (usuario servidor) lado a lado
+Comandos publicados no MQTTX SEM retencao, QoS 1. Config v1 retida (duracao_max_s = 60).
+O que mostra (regras do contrato, na ordem):
+- T1 ciclo normal: t01 abre c2 por 20 s (LED 2 aceso), status "aberta"; o PROPRIO no
+  fecha ao fim do tempo, publica "fechada" e inicia a espera de 90 s;
+- T2 id repetido: t01 reenviado 2 vezes -> "REPETIDO -> ignorado em silencio" (sem status);
+- T3 duracao 120 s > 60 s -> rejeitado / duracao_invalida;
+- T4 c1 aberto por 40 s (t03); t04 no mesmo canteiro -> rejeitado / valvula_ocupada,
+  e o c1 continua ate completar os 40 s;
+- T5 acao "fechar" -> rejeitado / mensagem_invalida (so "abrir" existe).
+Observacao: Wi-Fi conectou na 3a tentativa (estado 0 duas vezes; ver D31).
+
+--- Serial (trechos) ---
+=== No da estufa 1 — etapa 3.5 (comando de valvula) ===
+Boot: todos os reles DESLIGADOS (valvulas fechadas)
+Wi-Fi: ainda sem conexao (estado 0); tentando de novo
+Wi-Fi: ainda sem conexao (estado 0); tentando de novo
+Wi-Fi: conectado, IP 10.10.0.2
+MQTT: CONECTADO (TLS com certificado verificado)
+Config: APLICADA versao 1 | ... duracao max 60 s ...
+MQTT: recebido em estufa/1/canteiro/2/valvula: {"id_cmd":"t01","acao":"abrir","duracao_s":20}
+Valvula c2: ABRINDO por 20 s (id t01)
+Valvula c2: aberta (id t01) -> status publicado
+MQTT: recebido em estufa/1/canteiro/2/valvula: {"id_cmd":"t01","acao":"abrir","duracao_s":20}
+Valvula c2: id t01 REPETIDO -> ignorado em silencio
+Valvula c2: fechada (id t01) -> status publicado
+Valvula c2: espera de 90 s antes de nova demanda
+MQTT: recebido em estufa/1/canteiro/2/valvula: {"id_cmd":"t01","acao":"abrir","duracao_s":20}
+Valvula c2: id t01 REPETIDO -> ignorado em silencio
+MQTT: recebido em estufa/1/canteiro/2/valvula: {"id_cmd":"t02","acao":"abrir","duracao_s":120}
+Valvula c2: rejeitado / duracao_invalida (id t02) -> status publicado
+MQTT: recebido em estufa/1/canteiro/1/valvula: {"id_cmd":"t03","acao":"abrir","duracao_s":40}
+Valvula c1: ABRINDO por 40 s (id t03)
+Valvula c1: aberta (id t03) -> status publicado
+MQTT: recebido em estufa/1/canteiro/1/valvula: {"id_cmd":"t04","acao":"abrir","duracao_s":10}
+Valvula c1: rejeitado / valvula_ocupada (id t04) -> status publicado
+MQTT: recebido em estufa/1/canteiro/1/valvula: {"id_cmd":"t05","acao":"fechar","duracao_s":10}
+Valvula c1: rejeitado / mensagem_invalida (id t05) -> status publicado
+Valvula c1: fechada (id t03) -> status publicado
+Valvula c1: espera de 90 s antes de nova demanda
+
+--- MQTTX (status recebido) ---
+estufa/1/canteiro/1/valvula/status QoS 1:
+{"id_cmd":"t05","estado":"rejeitado","origem":"comando","motivo":"mensagem_invalida","seq":50}
