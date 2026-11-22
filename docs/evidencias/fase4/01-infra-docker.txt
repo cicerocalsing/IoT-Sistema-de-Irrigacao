@@ -1,0 +1,29 @@
+Fase 4 - InfluxDB 2 + Grafana no Docker
+Data: 2026-11-22 | Docker 29.9.3 (Docker Desktop), Compose 5.7.0
+
+1. Teste negativo: .env sem senhas -> o Compose se recusa a subir
+   $ docker compose config --quiet
+   required variable GRAFANA_ADMIN_PASS is missing a value: defina GRAFANA_ADMIN_PASS no .env
+   required variable INFLUX_TOKEN is missing a value: defina INFLUX_TOKEN no .env
+   required variable INFLUX_ADMIN_PASS is missing a value: defina INFLUX_ADMIN_PASS no .env
+
+2. Depois de gerar os segredos (tools/gerar_segredos.py) e docker compose up -d:
+   NAME       IMAGE                        STATUS                    PORTS
+   grafana    grafana/grafana-oss:12.0.0   Up 37 seconds             127.0.0.1:3000->3000/tcp
+   influxdb   influxdb:2.7.12              Up 47 seconds (healthy)   127.0.0.1:8086->8086/tcp
+
+3. Bucket criado na primeira subida (retencao 30 dias = 720 h):
+   irrigacao 720h0m0s
+
+4. Grafana enxerga o InfluxDB (fonte de dados provisionada por arquivo):
+   GET /api/datasources/uid/influxdb-irrigacao/health
+   {"message":"datasource is working. 3 buckets found","status":"OK"}
+
+5. Persistencia: grava um ponto, apaga e recria os conteineres, o ponto continua
+   $ influx write -b irrigacao "teste_persistencia,origem=fase4 valor=42"
+   $ docker compose down        (conteineres removidos: 0 restantes)
+   $ docker compose up -d
+   _time,_value,_field,_measurement,origem
+   2026-11-22T18:12:35Z,42,valor,teste_persistencia,fase4
+   Volumes: projetograub_influxdb-dados, projetograub_influxdb-config, projetograub_grafana-dados
+   (o ponto de teste foi apagado depois com influx delete)

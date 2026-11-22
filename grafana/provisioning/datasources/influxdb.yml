@@ -1,0 +1,19 @@
+# Fonte de dados do Grafana criada automaticamente na subida (provisionamento).
+# Nenhum segredo aqui: o Grafana troca ${...} pelas variáveis de ambiente do
+# contêiner, que vêm do .env pelo docker-compose.yml.
+apiVersion: 1
+
+datasources:
+  - name: InfluxDB
+    uid: influxdb-irrigacao        # identificador fixo: os painéis apontam para ele
+    type: influxdb
+    access: proxy                  # o Grafana (servidor) consulta o banco, não o navegador
+    url: http://influxdb:8086      # nome do serviço na rede do Compose
+    isDefault: true
+    editable: false                # mudanças só por este arquivo (fica no Git)
+    jsonData:
+      version: Flux                # linguagem de consulta do InfluxDB 2
+      organization: ${INFLUX_ORG}
+      defaultBucket: ${INFLUX_BUCKET}
+    secureJsonData:
+      token: ${INFLUX_TOKEN}
