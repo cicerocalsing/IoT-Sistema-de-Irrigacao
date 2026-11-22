@@ -1,0 +1,30 @@
+Fase 6 — demanda cancelada quando o canteiro volta a ficar úmido (22/11/2026, UTC)
+=================================================================================
+
+Defeito observado antes da correção (19:48–19:49)
+-------------------------------------------------
+19:48:48 gravado demanda e1c1 (theta 0.05) e e1c2 (theta 0.05)
+         (no Wokwi: c1 e c2 sobem para 0.500 -> "Demanda c1/c2: ... rearmado")
+19:49:51 JANELA j14961474: 1 grupo(s) [e1c1+e1c2]   <- irrigou canteiros já úmidos
+Causa: o nó só avisa quando o canteiro SECA (demanda); o rearme é interno.
+A demanda velha ficou válida no quadro por até 120 s.
+
+Depois da correção (servidor reconstruído às 19:57:21; janelas em :21)
+-----------------------------------------------------------------------
+Contraprova (canteiro seco parado é irrigado normalmente):
+19:59:21 JANELA j14961479: 1 grupo(s) [e1c1], bomba ligada ~20 s
+19:59:21 valvula e1c1 aberta / 19:59:51 fechada (aberta_s 20)
+
+Cancelamento:
+20:02:00 gravado demanda e1c1 (theta 0.05, liga 0.316, seq 486)
+         (no Wokwi: c1 sobe para 0.500 antes da janela)
+20:02:14 demanda de e1c1 cancelada: theta 0.500 >= liga 0.316 (umido de novo)
+20:03:21 janela seguinte: nenhum JANELA nem comando no log (conferido às 20:03:25)
+
+Análise
+-------
+- O servidor usa a leitura de umidade, que já chega a cada leitura, para
+  cancelar a demanda que perdeu o motivo. O contrato MQTT e o firmware não
+  mudaram (D36).
+- Só são canceladas demandas que ainda esperam a janela. Um canteiro já
+  escalonado (reservado) segue com o comando, que tem duração e fecha sozinho.

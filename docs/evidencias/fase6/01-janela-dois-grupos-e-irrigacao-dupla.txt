@@ -1,0 +1,44 @@
+Fase 6 — primeiro teste real do escalonador (22/11/2026, horário UTC)
+====================================================================
+
+Montagem: servidor no Docker (janela 120 s, bomba 3000 L/h, sobreposição 3 s),
+estufa 1 no Wokwi.
+
+Teste A — demandas em janelas diferentes
+----------------------------------------
+19:24:25 gravado demanda e1c2 (deficit 0.21) e e1c3 (deficit 0.154)
+19:25:17 JANELA j14961462: 1 grupo(s) [e1c2+e1c3], bomba ligada ~30 s
+         (1000 + 900 = 1900 L/h <= 3000: cabem juntos)
+19:26:02 gravado demanda e1c1 (chegou DEPOIS da janela)
+19:27:17 JANELA j14961463: 1 grupo(s) [e1c1], bomba ligada ~20 s
+-> correto: um canteiro que pede água logo após uma janela espera a próxima.
+
+Teste B — estufa inteira seca na mesma janela
+---------------------------------------------
+19:36:05 gravado demanda e1c1 (0.266), e1c2 (0.21), e1c3 (0.154)
+19:37:17 JANELA j14961468: 2 grupo(s) [e1c1+e1c2 | e1c3], bomba ligada ~52 s
+19:37:17 comando j14961468-e1c1 (20 s) e j14961468-e1c2 (25 s)
+19:37:18 valvula e1c1 aberta / e1c2 aberta
+19:37:33 gravado demanda e1c3 (seq 42)   <- REENVIO do nó, antes de a válvula abrir
+19:37:39 comando j14961468-e1c3 (30 s)   <- 22 s depois (25 - 3)
+19:37:40 valvula e1c3 aberta
+19:37:46 valvula e1c1 fechada (aberta_s 20)
+19:37:54 valvula e1c2 fechada (aberta_s 25)   <- c2 e c3 abertas juntas: sobreposição ok
+19:38:23 valvula e1c3 fechada (aberta_s 30)
+19:39:17 JANELA j14961469: 1 grupo(s) [e1c3]  <- DEFEITO: c3 irrigado de novo
+19:39:18 valvula e1c3 aberta
+
+Análise
+-------
+- Agrupamento first-fit e sequência com sobreposição funcionaram:
+  1200 + 1000 + 900 = 3100 > 3000 -> {c1, c2} e depois {c3}; o c3 abriu
+  antes de o c2 fechar (a bomba não ficou sem vazão). No Wokwi os tempos
+  reais esticam (c3: 30 s simulados = 43 s de relógio), mas a ordem vale.
+- DEFEITO: o c3 esperava a vez do grupo 2 (22 s). Nesse intervalo, o nó
+  reenviou a demanda (reenvio de 60 s). Ela voltou ao quadro e gerou uma
+  segunda irrigação na janela seguinte. Os testes unitários não pegaram
+  isso porque não simulavam o reenvio durante a espera.
+- Correção (D36): o canteiro escalonado fica RESERVADO até o status
+  "fechada"/"rejeitado" da válvula (ou um prazo de segurança). Demandas que
+  chegam durante a reserva são ignoradas. Novo teste reproduz o caso:
+  test_reenvio_enquanto_o_grupo_2_espera_nao_irriga_de_novo.

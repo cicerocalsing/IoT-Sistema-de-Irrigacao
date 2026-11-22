@@ -1,0 +1,62 @@
+Fase 5 — passo 5.4: servidor dentro do Docker Compose (22/11/2026)
+=================================================================
+
+1) Build e subida
+-----------------
+> docker compose up -d --build servidor
+ => [4/6] RUN pip install --no-cache-dir -r requirements.txt          14.7s
+ => [5/6] COPY app ./app                                               0.0s
+ => [6/6] RUN useradd --create-home --uid 1000 irrigacao               0.4s
+ ✔ Image irrigacao-servidor Built                                      23.3s
+
+> docker compose ps
+NAME       IMAGE                        COMMAND                  STATUS
+grafana    grafana/grafana-oss:12.0.0   "/run.sh"                Up 49 minutes
+influxdb   influxdb:2.7.12              "/entrypoint.sh infl…"   Up 49 minutes (healthy)
+servidor   irrigacao-servidor           "python -m app.main"     Up 49 seconds
+
+2) Log do contêiner (horário em UTC)
+------------------------------------
+19:01:45 INFO main  config carregada: modo demo, 2 estufas, versao 1795374105
+19:01:45 INFO main  InfluxDB ok em http://influxdb:8086 (bucket irrigacao)
+19:01:46 INFO mqtt  CONECTADO a ...:8883 (TLS com certificado verificado)
+19:01:46 INFO main  config publicada (retida) em estufa/1/config: 690 bytes
+19:01:46 INFO main  config publicada (retida) em estufa/2/config: 689 bytes
+19:03:18 INFO main  gravado demanda {'estufa': '1', 'canteiro': '2'} {'theta': 0.213, 'theta_liga': 0.26, 'deficit': 0.047, 'seq': 62}
+19:03:33 INFO main  gravado demanda {'estufa': '1', 'canteiro': '1'} {'theta': 0.105, 'theta_liga': 0.316, 'deficit': 0.211, 'seq': 67}
+
+- O banco é achado pelo NOME do serviço (http://influxdb:8086), dentro da
+  rede do Compose.
+- A versão nova (1795374105) é maior que a da execução local (1795373036).
+
+3) Nó: troca de versão e parada/volta do servidor
+-------------------------------------------------
+(versão local antiga ainda aplicada; o broker entrega a retida nova na reconexão)
+MQTT: recebido em estufa/1/config: {"versao":1795374105, ...}
+Config: APLICADA versao 1795374105 | leitura 10 s, ... contingencia apos 30 s
+Demanda c2: theta 0.213 < liga 0.260 -> publicada ok
+Demanda c1: theta 0.105 < liga 0.316 -> publicada ok
+
+> docker compose stop servidor        (Stopped em 0.6 s)
+MQTT: recebido em servidor/status: offline
+MQTT: servidor OFFLINE (texto "offline": 7 bytes recebidos, 7 apos limpar)
+Leitura: ... | servidor offline | publicado seq 80-83
+Leitura: ... | servidor offline | publicado seq 84-87
+
+> docker compose start servidor
+MQTT: recebido em servidor/status: online
+MQTT: recebido em estufa/1/config: {"versao":1795374301, ...}
+Config: APLICADA versao 1795374301 | ...
+Leitura: ... | servidor online | publicado seq 89-92
+
+Análise
+-------
+- O "offline" chegou ao nó logo após o "docker compose stop": o SIGTERM
+  chegou ao Python (CMD em forma de lista), e o encerrar() publicou
+  "offline" retido antes de sair. O LWT não precisou disparar.
+- Ao voltar, o servidor gera uma versão nova e o nó aplica a config sem
+  reconectar, porque continua assinando estufa/1/config.
+- O servidor ficou parado só por ~2 leituras (~20 s), menos que os 30 s de
+  offline_para_contingencia_s. Por isso o nó NÃO entrou em contingência. É o
+  comportamento correto, mas o cenário 5 precisa ser repetido com uma parada
+  mais longa (ver 04-contingencia-servidor-parado.txt).

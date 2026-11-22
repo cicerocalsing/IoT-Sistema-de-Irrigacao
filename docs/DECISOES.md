@@ -43,6 +43,9 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
 | D29 | Versão reduzida para a apresentação e novo calendário (substitui os cortes da D24) | Replanejamento |
 | D30 | Biblioteca do DHT22: Adafruit no lugar da DHTesp | Fase 3 |
 | D31 | Keep alive de 60 s e tráfego frequente (corrige a D28) | Fase 3 |
+| D32 | Entrega adiada para 30/11 | Fase 3 |
+| D33 | Firmware: contingência simples e lições dos testes da Fase 3 | Fase 3 |
+| D34 | Infraestrutura Docker: versões fixas, portas locais e segredos gerados | Fase 4 |
 
 
 ---
@@ -570,3 +573,180 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
   pode cair numa simulação muito lenta, mas reconecta sozinho a cada 5 s. Na
   análise do Grau B, quedas com `lastError=0` e LWT publicado indicam
   desaceleração da simulação, não falha da rede.
+
+### D32 — Entrega adiada para 30/11
+*2026-11-22 · Fase 3 (etapa 3.5)*
+
+- **Contexto:** em 22/11 o firmware estava na etapa 3.5 e o servidor
+  (Fases 4 a 6), o Grafana (Fase 8) e os testes (Fase 9) ainda não existiam;
+  com a entrega em 23/11 seria preciso cortar o servidor.
+- **Decisão:** a entrega e a apresentação passaram para **30/11** (informado
+  pelo aluno). Mantemos a versão principal da D29 e a ordem das fases; o
+  calendário da D29 é deslocado.
+- **Alternativas avaliadas antes da notícia:** firmware completo com o MQTTX
+  no papel do servidor; ou 3.5 enxuta + servidor mínimo sem Grafana.
+- **Consequências:** cabe a versão principal completa; os extras da D29
+  continuam condicionados a sobrar tempo.
+
+### D33 — Firmware: contingência simples e lições dos testes da Fase 3
+*2026-11-22 · Fase 3 (etapas 3.5 e 3.6)*
+
+- **Contexto:** fechamento do firmware da versão principal (D29). Os testes
+  das etapas 3.5 e 3.6 (`docs/evidencias/fase3/08` a `10`) mostraram detalhes
+  que mudam o código ou que o servidor precisa saber.
+- **Decisões:**
+  - **contingência simples:** entra após `offline_para_contingencia_s` sem
+    broker **ou** com `servidor/status` diferente de `online`; irriga sozinha,
+    **uma válvula por vez**, os canteiros abaixo de θ_emerg, pelo
+    `tempo_irrigacao_s`, respeitando a espera pós-irrigação; não publica
+    demanda. Sem `ha_s` e sem fila de eventos (extras da D29): sem broker, os
+    status da contingência ficam só no serial; com broker e sem servidor,
+    saem na hora com `origem: "contingencia"`. Ao voltar ao normal, as
+    demandas recomeçam do zero (o servidor pode ter perdido o estado);
+  - **relógio no boot:** a contagem até a contingência começa no `setup()`.
+    No Wokwi o `ESP.restart()` **não zera** o `millis()`; supor `millis() = 0`
+    fez o nó entrar em contingência logo após reiniciar (bug encontrado e
+    corrigido no teste);
+  - **`servidor/status` tolerante:** o nó ignora espaços e quebras de linha
+    nas pontas. O MQTTX no Windows envia `online
+
+` (8 bytes). Qualquer
+    outro texto conta como offline (lado seguro);
+  - **o comando `rejeitado` sai sempre com `origem: "comando"`**, mesmo se a
+    válvula estiver ocupada pela contingência;
+  - **botão de reinício** segurado por 200 ms (ignora ruído) → desliga os
+    relés → `ESP.restart()`.
+- **Para o servidor (Fases 5 e 6):** um reinício fecha as válvulas **sem**
+  publicar `fechada`. O servidor deve tratar o reinício detectado (D17: `seq`
+  e `uptime_s` diminuem) como "todas as válvulas desta estufa fechadas".
+- **Observado uma vez e não reproduzido:** `assert failed ... :1278` logo
+  após o pedido de NTP, na primeira conexão; o nó reiniciou sozinho com os
+  relés desligados e conectou na tentativa seguinte. Suspeita (não
+  confirmada): problema conhecido do core 3.x do ESP32 ao iniciar o SNTP. Se
+  voltar a acontecer, desligar o NTP (hoje não é usado em nenhum log; D27
+  mostrou que o TLS funciona sem ele).
+- **Alternativas:** fila de eventos com `ha_s` (extra); detecção de reinício
+  no próprio nó com `Preferences` (extra).
+- **Consequências:** o firmware cumpre o "Pronto quando" da Fase 3 com a
+  estufa 1. O projeto da estufa 2 no Wokwi (`ESTUFA_ID 2` e usuário
+  `estufa2`) fica para a Fase 9, junto com o teste de ACL (8b).
+
+### D34 — Infraestrutura Docker: versões fixas, portas locais e segredos gerados
+*2026-11-22 · Fase 4*
+
+- **Contexto:** subir InfluxDB 2 e Grafana com um comando, de forma
+  reproduzível e sem segredos no Git.
+- **Decisão:**
+  - imagens com versão fixa: `influxdb:2.7.12` e `grafana/grafana-oss:12.0.0`
+    (tags conferidas com `docker manifest inspect`);
+  - InfluxDB configurado na primeira subida por `DOCKER_INFLUXDB_INIT_*`
+    (org `floricultura`, bucket `irrigacao`, retenção de 30 dias, token);
+  - portas publicadas só em `127.0.0.1` (8086 e 3000): nada fica exposto na
+    rede local;
+  - `${VAR:?...}` no Compose: sem senha no `.env`, ele se recusa a subir;
+  - fonte de dados do Grafana provisionada por arquivo (Flux, `uid` fixo
+    `influxdb-irrigacao`, não editável pela interface), com o token lido do
+    ambiente;
+  - senhas e token gerados por `tools/gerar_segredos.py` (`secrets`), que só
+    preenche campos vazios e não imprime os valores;
+  - Grafana espera o InfluxDB ficar saudável (`healthcheck` + `depends_on`).
+- **Alternativas:** instalar InfluxDB e Grafana direto no Windows (manual e
+  difícil de reproduzir); tags `latest` (o ambiente mudaria sozinho).
+- **Consequências:** `docker compose down` mantém os dados (volumes); só
+  `down -v` apaga. As variáveis `DOCKER_INFLUXDB_INIT_*` só valem com o volume
+  vazio: trocar a senha no `.env` depois **não** muda a senha do InfluxDB.
+
+
+### D35 — Serviço Python: ingestão, versão da config e servidor no Docker
+*2026-11-22 · Fase 5*
+
+- **Contexto:** a Fase 5 liga o servidor ao broker e ao banco: ele publica a
+  config de cada estufa (contrato 4.6) e grava no InfluxDB o que os nós
+  publicam.
+- **Decisão:**
+  - **Versão da config = horário Unix da subida do servidor**
+    (`int(time.time())`). É sempre maior que a anterior, sem guardar estado
+    em arquivo. O firmware aceita versões de 1 a 2147483647 (`int32`), o que
+    cobre até 2038. A mesma versão reentregue na reconexão é IGNORADA pelo
+    nó, como deve ser.
+  - **Measurements:** `telemetria` (em vez de `ar`, como previa o plano),
+    `umidade`, `demanda`, `valvula` (tags `estado` e `origem`) e `status_no`.
+    Valores medidos ficam só em fields; `theta` e `aberta_s` são sempre float
+    (o InfluxDB recusa misturar int e float no mesmo field).
+  - **Descartes:** mensagens publicadas pelo próprio servidor (config e
+    comando), dados retidos (D21), JSON inválido, tipo errado e canteiro fora
+    de 1 a 3. Só `estufa/{e}/status` pode vir retido.
+  - A interpretação (`app/ingestao.py`) é uma função pura com 22 testes, e
+    a gravação (`app/banco.py`) fica separada. O horário é o de chegada ao
+    servidor (D06).
+  - **Servidor no Docker:** imagem `python:3.12-slim`, usuário sem root, CMD
+    em forma de lista (o SIGTERM do `docker stop` chega ao Python, que
+    publica `offline` antes de sair). Config e CA montadas somente leitura.
+    Variáveis listadas uma a uma: as senhas dos nós não entram no contêiner.
+    O `client_id` é fixo (`servidor-app`), então só um servidor pode rodar por
+    vez: o local ou o do Docker.
+- **Fora desta fase (desvio do plano):** `tools/simulador_no.py` (os testes
+  foram feitos com o Wokwi real; o simulador fica para a Fase 9, se sobrar
+  tempo, conforme D29), detecção de reinício do nó via `seq`/`uptime_s`
+  (Fase 6, junto com a regra da D33: reinício = válvulas fechadas), alertas e
+  janela de irrigação (Fases 6 e 7).
+- **Limitação observada (cenário 5):** o que o nó publica enquanto o servidor
+  está parado se perde, inclusive a irrigação de contingência, porque o
+  servidor usa sessão limpa. Alternativas: sessão persistente no servidor
+  (`clean_session=False` + QoS 1; o EMQX guarda as mensagens enquanto ele
+  está fora, até um limite), ou o nó enviar um resumo da contingência ao
+  voltar. Por ora, fica registrado como limitação na análise.
+- **Consequências:** `docker compose up -d` sobe o sistema inteiro. Para
+  rodar o servidor no `.venv` (depuração), primeiro
+  `docker compose stop servidor`.
+
+### D36 — Escalonador: janelas, first-fit, reserva e cancelamento de demandas
+*2026-11-22 · Fase 6*
+
+- **Contexto:** transformar as demandas dos nós em comandos coordenados,
+  protegendo a bomba (uma bomba de 3.000 L/h para as duas estufas): uma
+  janela = uma partida.
+- **Decisão:**
+  - núcleo puro em `app/escalonador.py`: urgência (maior déficit primeiro,
+    empate por estufa/canteiro), grupos *first-fit* pela vazão, sequência
+    com sobreposição (o grupo dura o maior tempo entre os seus canteiros; o
+    seguinte começa `sobreposicao_s` antes), um comando por canteiro com o
+    seu tempo de perfil e o ponto `janela` no InfluxDB (`numero`, `grupos`,
+    `canteiros`, `duracao_s`, `vazao_max_lh`, `plano`);
+  - `id_cmd` = `j{agora // janela_s}-e{e}c{c}`: o número vem do relógio, não
+    de um contador, para não repetir depois de reiniciar o servidor (o nó
+    ignoraria em silêncio);
+  - `QuadroDeDemandas` (`app/demandas.py`, com `threading.Lock`): uma demanda
+    por canteiro, validade de 2 × `reenvio_demanda_s`;
+  - parte com efeitos em `app/agenda.py`: APScheduler 3.11.3, com
+    `BackgroundScheduler`, a janela em `interval` (`max_instances=1`,
+    `coalesce=True`) e os grupos seguintes em `date`
+    (`misfire_grace_time=10`). Publicar, gravar, agendar, a conexão e o
+    relógio são injetados, e por isso a janela é testada com falsos.
+    Horário permitido calculado em `America/Sao_Paulo` (`tzdata`). Sem
+    broker, a janela é adiada e as demandas ficam no quadro;
+  - **reserva** (achado no teste real): o canteiro escalonado fica reservado
+    até o status `fechada`/`rejeitado` da sua válvula (trava de segurança:
+    início + tempo + `duracao_max_s`). Um reenvio do nó que chegava enquanto o
+    grupo 2 esperava a vez fazia o c3 ser irrigado DUAS vezes;
+  - **cancelamento por umidade** (achado no teste real): o nó só avisa quando
+    o canteiro seca. Se uma leitura de umidade mostrar θ ≥ θ_liga antes da
+    janela, a demanda é cancelada. Antes, um canteiro já úmido foi irrigado.
+- **Alternativas:** grupo ótimo (*bin packing* exato: com 6 canteiros o
+  guloso já é bom, e ele é previsível e explicável); o nó publicar "fim de
+  demanda" (mudaria o contrato e o firmware); contador de janelas (repete
+  `id_cmd` ao reiniciar).
+- **Fora desta fase (D29):** antecipação pela taxa de secagem (regressão),
+  `simulador_no.py`/estufa 2 (Fase 9), detecção de reinício pelo `seq`,
+  verificação após irrigar (Fase 7).
+- **Consequências e limitações observadas:**
+  - a linha "demanda ignorada" da reserva não apareceu ao vivo: depende de
+    o reenvio cair nos 22 s de espera do grupo 2. O caso é coberto pelo
+    teste `test_reenvio_enquanto_o_grupo_2_espera_nao_irriga_de_novo`;
+  - depois do primeiro ciclo, os canteiros saem de fase (o c3 irriga mais
+    tempo e termina a espera depois), e as janelas passam a alternar
+    `[c1+c2]` e `[c3]`. Cada janela é uma partida, mas isso dá mais partidas
+    que um ciclo sincronizado. Fica para a análise do Grau B;
+  - no Wokwi o canteiro nunca "molha" (não há física de água), então um
+    canteiro seco é irrigado a cada ciclo. O alerta de irrigação sem efeito
+    (Fase 7) detecta isso.

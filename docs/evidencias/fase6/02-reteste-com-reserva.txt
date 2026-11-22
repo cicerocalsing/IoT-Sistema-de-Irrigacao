@@ -1,0 +1,34 @@
+Fase 6 — reteste após a correção da reserva (D36) (22/11/2026, UTC)
+===================================================================
+
+19:41:51 escalonador: janela a cada 120 s, das 00:00 as 23:59; bomba 3000 L/h, sobreposicao 3 s
+19:44:15 gravado demanda e1c1 (0.266), e1c2 (0.21), e1c3 (0.154)   seq 159-161
+19:45:38 gravado demanda e1c1, e1c2, e1c3 (reenvio de 60 s)       seq 186-188
+19:45:51 JANELA j14961472: 2 grupo(s) [e1c1+e1c2 | e1c3], bomba ligada ~52 s
+19:45:51 comando j14961472-e1c1 (20 s), j14961472-e1c2 (25 s)
+19:45:52 valvula e1c1 aberta / 19:45:53 valvula e1c2 aberta
+19:46:13 comando j14961472-e1c3 (30 s)      <- 22 s depois (25 - 3)
+19:46:14 valvula e1c3 aberta
+19:46:19 valvula e1c1 fechada (aberta_s 20)
+19:46:27 valvula e1c2 fechada (aberta_s 25)  <- c2 e c3 abertas juntas
+19:46:55 valvula e1c3 fechada (aberta_s 30)
+(até 19:47:23: nenhuma nova janela para e1c3)
+
+Serial do nó (trecho)
+---------------------
+Demanda c1/c2/c3: theta 0.050 < liga -> publicada ok
+Valvula c1: ABRINDO por 20 s (id j14961472-e1c1)
+Valvula c2: ABRINDO por 25 s (id j14961472-e1c2)
+Valvula c3: ABRINDO por 30 s (id j14961472-e1c3)
+Valvula c1: fechada ... espera de 90 s antes de nova demanda
+Valvula c2: fechada ... espera de 90 s antes de nova demanda
+Valvula c3: fechada ... espera de 90 s antes de nova demanda
+
+Análise
+-------
+- Sequência correta e sem irrigação dupla.
+- Desta vez o reenvio do nó (19:45:38) chegou ANTES da janela, não durante a
+  espera do grupo 2. Por isso a linha "demanda ... ignorada" não apareceu: o
+  caminho da correção só é exercitado quando o reenvio cai nos 22 s entre a
+  janela e a abertura do c3. Esse caso está coberto pelo teste
+  test_reenvio_enquanto_o_grupo_2_espera_nao_irriga_de_novo.

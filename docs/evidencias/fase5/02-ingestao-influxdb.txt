@@ -1,0 +1,89 @@
+Fase 5 — passo 5.3: ingestão no InfluxDB (22/11/2026)
+=====================================================
+
+Objetivo: provar que o servidor grava no InfluxDB, com o horário de chegada
+(D06), tudo o que o nó publica: telemetria, umidade, demanda e status de
+válvula. Também deve descartar o que não é dado (config, comando, retidos).
+
+1) Testes das funções puras (de dentro de servidor/)
+----------------------------------------------------
+> ..\.venv\Scripts\python -m pytest -q
+...........................................                          [100%]
+43 passed in 0.15s
+
+(O "cd servidor" antes do comando falhou só porque o terminal já estava em
+servidor/. Não afetou o teste.)
+
+2) Servidor rodando fora do Docker (INFLUX_URL=http://localhost:8086)
+----------------------------------------------------------------------
+15:43:56 INFO main  config carregada: modo demo, 2 estufas, versao 1795373036
+15:43:58 INFO main  InfluxDB ok em http://localhost:8086 (bucket irrigacao)
+15:43:58 INFO mqtt  conectando a t204ad5a.ala.us-east-1.emqxsl.com:8883 como usuario do servidor...
+15:43:59 INFO mqtt  CONECTADO a ...:8883 (TLS com certificado verificado)
+15:43:59 INFO main  config publicada (retida) em estufa/1/config: 690 bytes
+15:43:59 INFO main  config publicada (retida) em estufa/2/config: 689 bytes
+15:45:49 INFO main  gravado demanda {'estufa': '1', 'canteiro': '1'} {'theta': 0.05, 'theta_liga': 0.316, 'deficit': 0.266, 'seq': 5}
+15:45:54 INFO main  gravado valvula {'estufa': '1', 'canteiro': '1', 'estado': 'aberta', 'origem': 'comando'} {'id_cmd': 'r01', 'seq': 6}
+15:46:49 INFO main  gravado valvula {'estufa': '1', 'canteiro': '1', 'estado': 'fechada', 'origem': 'comando'} {'id_cmd': 'r01', 'seq': 23, 'aberta_s': 40.0}
+15:49:54 INFO main  gravado demanda {'estufa': '1', 'canteiro': '3'} {'theta': 0.141, 'theta_liga': 0.204, 'deficit': 0.063, 'seq': 32}
+
+Telemetria, umidade e status_no são gravados em nível DEBUG (são periódicos)
+e por isso não aparecem no log em INFO.
+
+3) Nó da estufa 1 no Wokwi (trechos)
+------------------------------------
+MQTT: recebido em estufa/1/config: {"versao":1795373036, ... "canteiros":[
+  {"c":1,"perfil":"alta","theta_liga":0.316,"theta_emerg":0.266,"tempo_irrigacao_s":20,...},
+  {"c":2,"perfil":"media","theta_liga":0.26,"theta_emerg":0.21,"tempo_irrigacao_s":25,...},
+  {"c":3,"perfil":"baixa","theta_liga":0.204,"theta_emerg":0.154,"tempo_irrigacao_s":30,...}]}
+Config: APLICADA versao 1795373036 | leitura 10 s, reenvio 60 s, espera 90 s, duracao max 60 s, contingencia apos 30 s
+  c1: liga 0.316 | emerg 0.266 | irrigacao 20 s | raw 0..4095 -> theta 0.05..0.50
+  c2: liga 0.260 | emerg 0.210 | irrigacao 25 s | raw 0..4095 -> theta 0.05..0.50
+  c3: liga 0.204 | emerg 0.154 | irrigacao 30 s | raw 0..4095 -> theta 0.05..0.50
+MQTT: servidor ONLINE (texto "online": 6 bytes recebidos, 6 apos limpar)
+Demanda c1: theta 0.050 < liga 0.316 -> publicada ok
+MQTT: recebido em estufa/1/canteiro/1/valvula: {"id_cmd":"r01","acao":"abrir","duracao_s":40}
+Valvula c1: ABRINDO por 40 s (id r01)
+Valvula c1: fechada (id r01) -> status publicado
+Valvula c1: espera de 90 s antes de nova demanda
+MQTT: conexao PERDIDA (lastError=0, TLS 48: UNKNOWN ERROR CODE (0030), uptime 82 s)
+MQTT: CONECTADO (TLS com certificado verificado)
+MQTT: recebido em estufa/1/config: {"versao":1795373036, ...}
+Config: IGNORADA (versao 1795373036 nao e maior que a atual 1795373036)
+Demanda c3: theta 0.141 < liga 0.204 -> publicada ok
+  ao vivo: c1 0.218 | c2 0.177 | c3 0.141
+  ao vivo: c1 0.218 | c2 0.079 | c3 0.141
+Demanda c2: theta 0.079 < liga 0.260 -> publicada ok
+Demanda c3: theta 0.239 acima de liga + histerese -> rearmado
+
+4) Conferência direta no banco (Flux, de dentro do contêiner)
+-------------------------------------------------------------
+demanda (field theta) e valvula (field seq), últimas 2 h, horário UTC:
+
+_time                          _value  _measurement  canteiro  estado
+2026-11-22T18:45:49.212Z       0.05    demanda       1
+2026-11-22T18:45:54.436Z       6       valvula       1         aberta
+2026-11-22T18:46:49.449Z       23      valvula       1         fechada
+2026-11-22T18:49:54.369Z       0.141   demanda       3
+2026-11-22T18:51:22.662Z       0.079   demanda       2
+
+Consulta anterior de umidade (por canteiro): c1 de 0,05 a 0,218, c3 de 0,141
+a 0,276. O c2 ficou em 0,402, a posição inicial do controle, enquanto só o c1
+e o c3 eram movidos. Depois de mover o controle do meio, o c2 caiu para 0,079
+e gerou demanda. Isso mostra que o servidor grava fielmente o que o nó envia.
+
+Análise
+-------
+- Ingestão ok nos 5 measurements. O horário gravado é o de chegada ao
+  servidor (D06): o log local de 15:45:49 (UTC-3) corresponde ao _time
+  18:45:49.212Z do banco.
+- A config publicada pelo servidor chega ao nó e é aplicada. Os limiares são
+  os do FAO-56 do relatório (0,316 / 0,260 / 0,204; emergência = liga − 0,05).
+- Na reconexão, o broker reentrega a config retida, e o nó a IGNORA por ter a
+  mesma versão. Esse é o comportamento esperado da versão = horário Unix da
+  subida (D35).
+- Comando de válvula pelo MQTTX: "aberta" e "fechada" com aberta_s = 40
+  gravados como tags estado/origem. A espera de 90 s após a irrigação
+  impediu uma nova demanda do c1 logo em seguida.
+- Queda TLS aos 82 s com lastError=0: mesmo padrão da D31 (aba do Wokwi
+  desacelerada). A reconexão foi automática, sem perda de configuração.

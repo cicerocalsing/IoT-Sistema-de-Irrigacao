@@ -1,0 +1,11 @@
+# O que NÃO vai para dentro da imagem (o "contexto" do build é servidor/)
+tests/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+pytest.ini
+# montados pelo docker-compose em tempo de execução
+config/
+certs/
+# por garantia: segredo nunca entra numa imagem
+.env

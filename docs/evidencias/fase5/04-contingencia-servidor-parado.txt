@@ -1,0 +1,50 @@
+Fase 5 — cenário 5: servidor parado -> nó em contingência (22/11/2026)
+====================================================================
+
+Montagem: estufa 1 no Wokwi com c1 = 0,050 (abaixo de theta_emerg 0,266),
+c2 = 0,213 e c3 = 0,239 (acima dos respectivos theta_emerg 0,210 e 0,154).
+
+> docker compose stop servidor      (Stopped em 0.5 s)
+  ... espera de mais de 1 minuto ...
+> docker compose start servidor     (Started em 0.2 s)
+
+Serial do nó
+------------
+MQTT: servidor OFFLINE (texto "offline": 7 bytes recebidos, 7 apos limpar)
+Leitura: c1 0.050 | c2 0.213 | c3 0.239 | ... | servidor offline | publicado seq 98-101
+Leitura: c1 0.050 | c2 0.213 | c3 0.239 | ... | servidor offline | publicado seq 102-105
+Leitura: c1 0.050 | c2 0.213 | c3 0.239 | ... | servidor offline | publicado seq 106-109
+Modo: CONTINGENCIA (servidor offline ha 30 s): irrigo sozinho abaixo de theta_emerg
+Leitura: ... | servidor offline | publicado seq 110-113 | CONTINGENCIA
+Contingencia c1: theta 0.050 < emerg 0.266 -> ABRINDO por 20 s (id ct-281-c1)
+Valvula c1: aberta (id ct-281-c1) -> status publicado
+Leitura: ... | servidor offline | publicado seq 115-118 | CONTINGENCIA
+Leitura: ... | servidor offline | publicado seq 119-122 | CONTINGENCIA
+Valvula c1: fechada (id ct-281-c1) -> status publicado
+Valvula c1: espera de 90 s antes de nova demanda
+Leitura: ... | servidor offline | publicado seq 124-127 | CONTINGENCIA
+MQTT: recebido em servidor/status: online
+Modo: NORMAL (broker e servidor de volta)
+MQTT: recebido em estufa/1/config: {"versao":1795374546, ...}
+Config: APLICADA versao 1795374546 | ... contingencia apos 30 s
+
+Conferência no banco (umidade do c1, field seq, horário UTC)
+------------------------------------------------------------
+2026-11-22T19:04:20.046Z   77
+2026-11-22T19:05:10.900Z   90     <- 1ª parada: seq 80 a 87 não chegaram
+2026-11-22T19:07:18.426Z   95     <- 2ª parada: seq 98 a 127 não chegaram
+measurement valvula: só r01 (aberta/fechada, origem comando).
+A irrigação ct-281-c1 (origem contingencia) NÃO está no banco.
+
+Análise
+-------
+- Cenário 5 ok: 30 s depois do "offline", o nó entrou em contingência e
+  irrigou SÓ o canteiro abaixo de theta_emerg (c1). O c2 e o c3 estavam
+  abaixo de theta_liga, mas acima de theta_emerg, e não foram irrigados:
+  a contingência é mais conservadora que o modo normal. A válvula fechou
+  sozinha após o tempo do perfil (20 s). Quando o servidor voltou, o nó
+  voltou ao modo NORMAL e aplicou a config nova.
+- Limitação observada: o que o nó publica com o servidor parado se PERDE
+  (sessão limpa no servidor; o broker não guarda mensagens para quem não
+  está conectado). Por isso, o banco não registra a irrigação de
+  contingência. Registrado na D35, com as alternativas.

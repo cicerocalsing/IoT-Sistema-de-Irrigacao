@@ -206,6 +206,8 @@ Regras do nó, nesta ordem:
 
 Regras do nó:
 
+- `versao`: inteiro crescente. O servidor usa o horário Unix (segundos) da
+  sua subida, então cada reinício do servidor publica uma versão maior (D35).
 - Só aplica se `versao` for **maior** que a versão em uso. Depois de aplicar,
   grava na memória não volátil (`Preferences`).
 - Config inválida (JSON quebrado, campo ausente, canteiro faltando) é

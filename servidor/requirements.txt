@@ -1,0 +1,7 @@
+# Dependências do serviço Python (versões fixas, conferidas no PyPI em 22/11/2026)
+paho-mqtt==2.2.0          # cliente MQTT (API de callbacks VERSION2)
+influxdb-client==1.50.0   # InfluxDB 2.x
+PyYAML==6.0.4             # leitura do estufas.yaml
+pytest==9.2.0             # testes das funções puras
+APScheduler==3.11.3       # disparo periódico das janelas e dos grupos (Fase 6)
+tzdata==2026.6            # fusos horários (America/Sao_Paulo) na imagem slim

@@ -1,0 +1,35 @@
+Fase 5, passo 5.2 - servidor Python conectado ao broker (sem banco ainda)
+Data: 2026-11-22 | servidor rodando local (.venv, Python 3.13) + Wokwi (estufa1)
+
+O que mostra:
+- servidor conecta com TLS verificado, publica servidor/status=online (6 bytes, sem CRLF)
+  e a config RETIDA das duas estufas com versao = horario Unix (1795372590);
+- Ctrl+C: desligamento educado publica "offline" antes de sair; o no le OFFLINE;
+- ao subir de novo: versao MAIOR (1795372683) -> cresce sozinha (D35);
+- teste negativo acidental: o firmware ANTIGO no Wokwi (limite de versao 1.000.000)
+  recusou a config inteira ("versao fora da faixa") e manteve a versao 1;
+- teste negativo manual do 5.1: perfil "altissima" no YAML -> 6 testes falham com
+  "perfil 'altissima' nao existe em 'perfis'" (YAML desfeito depois).
+
+--- Servidor ---
+15:36:30 INFO main  config carregada: modo demo, 2 estufas, versao 1795372590
+15:36:31 INFO mqtt  CONECTADO a t204ad5a.ala.us-east-1.emqxsl.com:8883 (TLS com certificado verificado)
+15:36:31 INFO main  config publicada (retida) em estufa/1/config: 690 bytes
+15:36:31 INFO main  config publicada (retida) em estufa/2/config: 689 bytes
+15:37:23 INFO main  recebido estufa/1/status: online
+15:37:32 INFO main  recebido estufa/1/telemetria: {"temp_c":27.0,"umid_ar":60.0,"modo":"normal","uptime_s":716,"versao_config":1,"seq":281}
+15:37:32 INFO main  recebido estufa/1/canteiro/1/umidade: {"theta":0.050,"raw":0,"seq":282}
+15:37:44 INFO main  encerrando...
+15:37:44 INFO mqtt  servidor/status = offline publicado
+15:37:44 INFO mqtt  desconectado
+15:38:03 INFO main  config carregada: modo demo, 2 estufas, versao 1795372683
+15:38:03 INFO mqtt  CONECTADO ...
+
+--- No (Wokwi, firmware antigo) ---
+MQTT: recebido em estufa/1/config: {"versao":1795372590, ...}
+Config: IGNORADA (versao fora da faixa). Mantida a versao 1
+MQTT: servidor ONLINE (texto "online": 6 bytes recebidos, 6 apos limpar)
+MQTT: servidor OFFLINE (texto "offline": 7 bytes recebidos, 7 apos limpar)
+MQTT: servidor ONLINE (texto "online": 6 bytes recebidos, 6 apos limpar)
+MQTT: recebido em estufa/1/config: {"versao":1795372683, ...}
+Config: IGNORADA (versao fora da faixa). Mantida a versao 1
