@@ -1,0 +1,48 @@
+Fase 8 — painel do Grafana provisionado por arquivo (24/11/2026)
+================================================================
+
+Prints (salvos pelo aluno nesta pasta):
+  01-painel-umidade.png         umidade dos 3 canteiros com θ_liga e θ_emerg
+  02-painel-completo.png        estado + umidade + válvulas, com o Wokwi rodando
+  03-linha-do-tempo-22-11.png   período de 22/11 16:35–17:05 (testes da Fase 6)
+
+1) Limiares no banco (passo 8.1)
+--------------------------------
+servidor: limiares gravados: 6 canteiros (versao 1795560593)
+Consulta (theta_liga por canteiro):
+  e1c1 0.316 | e1c2 0.26 | e1c3 0.204 | e2c1 0.316 | e2c2 0.26 | e2c3 0.316
+pytest: 91 passed (2 testes novos de registros_limiares)
+
+2) Provisionamento (passo 8.2)
+------------------------------
+grafana: logger=provisioning.dashboard msg="starting to provision dashboards"
+grafana: logger=provisioning.dashboard msg="finished to provision dashboards"
+Painel aberto em Dashboards -> Irrigacao -> Irrigação das estufas, sem
+nenhuma configuração manual ("Pronto quando" da Fase 8).
+
+Consulta dos limiares (e1c2), esticada do início ao fim do período:
+  _time                  θ emergência  θ liga
+  2026-11-24T22:00:00Z   0.21          0.26
+  2026-11-24T23:00:00Z   0.21          0.26
+
+3) Válvulas e janelas (passo 8.3), dados de 22/11
+--------------------------------------------------
+Canteiro 1: 0 às 19:54:19, 1 às 19:59:21, 0 às 19:59:51 (UTC)
+Janelas:    "Janela 1 grupo(s): e1c1+e1c2 (~25 s)" às 19:53:51
+            "Janela 1 grupo(s): e1c3 (~30 s)"      às 19:55:51
+Partidas da bomba em 22/11 (meia-noite de Brasília = 03:00Z): 11 janelas
+
+4) Estado (passo 8.4), com o Wokwi rodando
+-------------------------------------------
+Nó ONLINE | Modo NORMAL | Leitura há 3 s | Ar 27.0 °C | Ar 60 %
+Irrigações 0 | Partidas 0 (nenhuma janela em 24/11 até o print)
+Com o Wokwi parado: "Leitura há" = 717 s (vermelho), mesmo com o status
+ainda "online". É o detector de silêncio da D37.
+
+Análise
+-------
+- O painel é código (JSON no Git): `docker compose down -v` e uma nova
+  subida recriam o painel idêntico.
+- Ajuste feito após o 1º print: o Wokwi ficou parado 18 min, e a curva
+  ligava os pontos com uma reta falsa. Agora lacunas acima de 10 min quebram
+  a linha (insertNulls).

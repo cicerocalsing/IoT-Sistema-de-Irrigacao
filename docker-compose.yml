@@ -53,6 +53,7 @@ services:
     volumes:
       - grafana-dados:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro   # config como código
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro       # painéis em JSON (Fase 8)
 
   servidor:
     build: ./servidor                      # usa o servidor/Dockerfile

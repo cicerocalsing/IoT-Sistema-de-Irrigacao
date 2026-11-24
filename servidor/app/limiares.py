@@ -10,6 +10,7 @@ mesma saída. Por isso são fáceis de testar com pytest.
 from __future__ import annotations
 
 from .configuracao import Configuracao, Estufa
+from .ingestao import Registro
 
 CASAS = 3   # o contrato usa theta com 3 casas decimais
 
@@ -58,3 +59,24 @@ def montar_config_no(cfg: Configuracao, estufa: Estufa, versao: int) -> dict:
         "offline_para_contingencia_s": t["offline_para_contingencia_s"],
         "canteiros": canteiros,
     }
+
+
+def registros_limiares(cfg: Configuracao, versao: int) -> list[Registro]:
+    """Um ponto `limiar` por canteiro, para o Grafana desenhar as linhas de
+    theta_liga e theta_emerg no gráfico de umidade (Fase 8).
+
+    Sai da MESMA função que monta a config dos nós: o gráfico mostra
+    exatamente os limiares que os nós estão usando.
+    Tags = só estufa e canteiro. O perfil vai como field: se ele mudar no
+    YAML, continua sendo a mesma série (e last() pega o valor novo).
+    """
+    registros = []
+    for estufa in cfg.estufas:
+        for c in montar_config_no(cfg, estufa, versao)["canteiros"]:
+            registros.append(Registro("limiar", {"estufa": str(estufa.id), "canteiro": str(c["c"])}, {
+                "theta_liga": float(c["theta_liga"]),
+                "theta_emerg": float(c["theta_emerg"]),
+                "perfil": c["perfil"],
+                "versao_config": versao,
+            }))
+    return registros

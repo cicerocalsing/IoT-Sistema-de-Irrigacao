@@ -27,7 +27,7 @@ from .banco import Banco
 from .configuracao import ErroConfiguracao, carregar_config
 from .demandas import Demanda, QuadroDeDemandas
 from .ingestao import interpretar
-from .limiares import montar_config_no
+from .limiares import montar_config_no, registros_limiares
 from .mqtt_cliente import ClienteMqtt
 
 # Mensagens que chegam o tempo todo: só aparecem no log com LOG_NIVEL=DEBUG
@@ -90,6 +90,15 @@ def main() -> None:
         raise SystemExit(f"InfluxDB inacessivel em {os.environ['INFLUX_URL']}: {erro}")
     log.info("InfluxDB ok em %s (bucket %s)", os.environ["INFLUX_URL"], os.environ["INFLUX_BUCKET"])
 
+    # Limiares no banco, para o Grafana desenhar as linhas de theta_liga e
+    # theta_emerg (Fase 8). Regravados a cada hora: a retenção é de 30 dias.
+    def gravar_limiares() -> None:
+        registros = registros_limiares(cfg, versao)
+        banco.gravar(registros, datetime.now(timezone.utc))
+        log.info("limiares gravados: %d canteiros (versao %d)", len(registros), versao)
+
+    gravar_limiares()
+
     # Demanda vence se o nó deixar de reenviar DUAS vezes seguidas
     quadro = QuadroDeDemandas(validade_s=2 * cfg.tempos["reenvio_demanda_s"])
 
@@ -144,6 +153,7 @@ def main() -> None:
         conectado=cliente.conectado,
         fuso=os.environ.get("FUSO_HORARIO", "America/Sao_Paulo"),
     ))
+    agendador.add_job(gravar_limiares, "interval", hours=1, id="limiares", coalesce=True)
     log.info("escalonador: janela a cada %d s, das %s as %s; bomba %.0f L/h, sobreposicao %d s",
              janela_s, cfg.tempos["janela_inicio"], cfg.tempos["janela_fim"],
              cfg.bomba.capacidade_lh, cfg.bomba.sobreposicao_s)

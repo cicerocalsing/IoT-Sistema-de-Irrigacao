@@ -1,0 +1,773 @@
+{
+  "uid": "irrigacao",
+  "title": "Irrigação das estufas",
+  "description": "Prova de conceito do Grau B: umidade dos canteiros com os limiares FAO-56 (Fase 8).",
+  "tags": [
+    "iot",
+    "irrigacao"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "10s",
+  "schemaVersion": 41,
+  "version": 4,
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "annotations": {
+    "list": [
+      {
+        "name": "Janelas (partidas da bomba)",
+        "enable": true,
+        "iconColor": "purple",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "influxdb-irrigacao"
+        },
+        "target": {
+          "refId": "Janelas",
+          "query": "// Cada janela executada = uma partida da bomba (D36)\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"janela\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, text: \"Janela \" + string(v: r.grupos) + \" grupo(s): \" + r.plano + \" (~\" + string(v: int(v: r.duracao_s)) + \" s)\"}))"
+        }
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "estufa",
+        "label": "Estufa",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "influxdb-irrigacao"
+        },
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: v.defaultBucket, tag: \"estufa\", predicate: (r) => r._measurement == \"limiar\", start: -30d)",
+        "definition": "tagValues(estufa) de limiar",
+        "refresh": 1,
+        "sort": 3,
+        "multi": false,
+        "includeAll": false
+      },
+      {
+        "name": "canteiro",
+        "label": "Canteiro",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "influxdb-irrigacao"
+        },
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: v.defaultBucket, tag: \"canteiro\", predicate: (r) => r._measurement == \"limiar\" and r.estufa == \"${estufa}\", start: -30d)",
+        "definition": "tagValues(canteiro) de limiar na estufa escolhida",
+        "refresh": 1,
+        "sort": 3,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Estado (estufa ${estufa})",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Nó",
+      "description": "Último estado do nó em estufa/{e}/status (LWT: offline se o nó cair).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"status_no\" and r._field == \"online\" and r.estufa == \"${estufa}\")\n  |> group()\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "ONLINE",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "OFFLINE",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "sem dados"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Modo",
+      "description": "Normal = o servidor comanda; contingência = o nó irriga sozinho abaixo de θ_emerg.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"telemetria\" and r._field == \"contingencia\" and r.estufa == \"${estufa}\")\n  |> group()\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NORMAL",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "CONTINGÊNCIA",
+                  "color": "orange",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "sem dados"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Leitura há",
+      "description": "Última leitura há. Tempo desde a última umidade recebida. No modo demo o nó lê a cada 10 s: acima de 60 s algo parou.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"umidade\" and r._field == \"theta\" and r.estufa == \"${estufa}\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: uint(v: now()) - uint(v: r._time)) / 1000000000.0}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "nunca",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Ar (°C)",
+      "description": "Temperatura do ar. DHT22 da estufa (última leitura).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"telemetria\" and r._field == \"temp_c\" and r.estufa == \"${estufa}\")\n  |> group()\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "noValue": "–",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 35
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Ar (%)",
+      "description": "Umidade do ar. DHT22 da estufa (última leitura).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"telemetria\" and r._field == \"umid_ar\" and r.estufa == \"${estufa}\")\n  |> group()\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "–",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Irrigações",
+      "description": "Irrigações hoje. Aberturas de válvula desta estufa desde a meia-noite (comando + contingência).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n// \"Hoje\" começa à meia-noite de Brasília, não à meia-noite UTC\noption location = timezone.location(name: \"America/Sao_Paulo\")\nfrom(bucket: v.defaultBucket)\n  |> range(start: date.truncate(t: now(), unit: 1d))\n  |> filter(fn: (r) => r._measurement == \"valvula\" and r._field == \"seq\")\n  |> filter(fn: (r) => r.estufa == \"${estufa}\" and r.estado == \"aberta\")\n  |> group()\n  |> count()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Partidas",
+      "description": "Partidas da bomba hoje. Janelas executadas desde a meia-noite (a bomba é das DUAS estufas).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n// \"Hoje\" começa à meia-noite de Brasília, não à meia-noite UTC\noption location = timezone.location(name: \"America/Sao_Paulo\")\nfrom(bucket: v.defaultBucket)\n  |> range(start: date.truncate(t: now(), unit: 1d))\n  |> filter(fn: (r) => r._measurement == \"janela\" and r._field == \"grupos\")\n  |> group()\n  |> count()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Umidade do substrato (estufa ${estufa})",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Canteiro ${canteiro}",
+      "description": "θ medido pelo nó, com as linhas de θ_liga (pede água) e θ_emerg (o nó irriga sozinho em contingência). Os limiares vêm da measurement limiar, gravada pelo servidor.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "repeat": "canteiro",
+      "repeatDirection": "h",
+      "maxPerRow": 3,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "// Umidade medida (média por intervalo, para períodos longos)\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"umidade\" and r._field == \"theta\")\n  |> filter(fn: (r) => r.estufa == \"${estufa}\" and r.canteiro == \"${canteiro}\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> rename(columns: {_value: \"θ medido\"})"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "// Limiares: o ÚLTIMO valor gravado, esticado de uma ponta à outra do período\nlim = from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"limiar\")\n  |> filter(fn: (r) => r.estufa == \"${estufa}\" and r.canteiro == \"${canteiro}\")\n  |> filter(fn: (r) => r._field == \"theta_liga\" or r._field == \"theta_emerg\")\n  |> last()\n  |> group()\n\ninicio = lim |> map(fn: (r) => ({r with _time: v.timeRangeStart}))\nfim = lim |> map(fn: (r) => ({r with _time: v.timeRangeStop}))\n\nunion(tables: [inicio, fim])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> keep(columns: [\"_time\", \"theta_liga\", \"theta_emerg\"])\n  |> rename(columns: {theta_liga: \"θ liga\", theta_emerg: \"θ emergência\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 3,
+          "min": 0,
+          "max": 0.55,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisLabel": "θ (m³/m³)",
+            "insertNulls": 600000
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "θ liga"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "θ emergência"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    4,
+                    6
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "row",
+      "title": "Válvulas (estufa ${estufa})",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "panels": []
+    },
+    {
+      "id": 4,
+      "type": "state-timeline",
+      "title": "Linha do tempo das válvulas",
+      "description": "Cada mudança de estado publicada pelo nó em valvula/status. Azul = aberta por comando do escalonador; laranja = aberta pelo próprio nó em contingência; cinza = fechada. As marcas roxas no topo são as janelas (partidas da bomba).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-irrigacao"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-irrigacao"
+          },
+          "query": "// Estado como número: 0 fechada, 1 aberta por comando, 2 aberta em contingência\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"valvula\" and r._field == \"seq\")\n  |> filter(fn: (r) => r.estufa == \"${estufa}\")\n  |> filter(fn: (r) => r.estado == \"aberta\" or r.estado == \"fechada\")\n  |> map(fn: (r) => ({_time: r._time, canteiro: \"Canteiro \" + r.canteiro,\n        _value: if r.estado == \"fechada\" then 0 else if r.origem == \"contingencia\" then 2 else 1}))\n  |> group(columns: [\"canteiro\"])\n  |> sort(columns: [\"_time\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.canteiro}",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5a5a5a",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "fechada",
+                  "color": "#5a5a5a",
+                  "index": 0
+                },
+                "1": {
+                  "text": "aberta (comando)",
+                  "color": "blue",
+                  "index": 1
+                },
+                "2": {
+                  "text": "aberta (contingência)",
+                  "color": "orange",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 80
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "alignValue": "center",
+        "rowHeight": 0.8,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    }
+  ]
+}

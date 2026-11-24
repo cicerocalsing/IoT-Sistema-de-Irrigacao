@@ -40,7 +40,7 @@ tools/             simulador de nó em Python (ESP32 falso)
 | 5 — Ingestão | concluída |
 | 6 — Escalonador | concluída |
 | 7 — Análise e alertas | — |
-| 8 — Painéis | — |
+| 8 — Painéis | concluída |
 | 9 — Testes e evidências | — |
 | 10 — Documentação final | — |
 
@@ -65,7 +65,10 @@ Pré-requisitos: Docker Desktop aberto e Python 3.13 (`py -3.13`).
 3. Acesso (só deste computador):
    - InfluxDB: <http://localhost:8086> — usuário `admin`, senha `INFLUX_ADMIN_PASS` do `.env`
    - Grafana: <http://localhost:3000> — usuário `admin`, senha `GRAFANA_ADMIN_PASS` do `.env`
-     (a fonte de dados InfluxDB já vem cadastrada)
+     (a fonte de dados InfluxDB já vem cadastrada). Painel pronto em
+     **Dashboards → Irrigacao → Irrigação das estufas** (gerado de
+     `grafana/dashboards/irrigacao.json`; para mudar, edite o arquivo; o
+     Grafana recarrega em até 30 s)
 4. Desligar: `docker compose down` (os dados ficam nos volumes).
    Apagar **tudo**, inclusive os dados: `docker compose down -v`.
 

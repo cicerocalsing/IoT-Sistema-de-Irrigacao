@@ -1,0 +1,14 @@
+# Provedor de painéis: o Grafana lê os .json de uma pasta na subida
+# (e a cada 30 s). O painel vira código: versionado no Git e recriado igual
+# em qualquer máquina. Os JSON ficam em grafana/dashboards/ (montada pelo compose).
+apiVersion: 1
+
+providers:
+  - name: irrigacao
+    folder: Irrigacao              # pasta onde o painel aparece no Grafana
+    type: file
+    disableDeletion: true          # não dá para apagar pela interface
+    allowUiUpdates: false          # mudanças só pelo arquivo (fica no Git)
+    updateIntervalSeconds: 30      # editou o JSON? em até 30 s o Grafana recarrega
+    options:
+      path: /etc/grafana/dashboards

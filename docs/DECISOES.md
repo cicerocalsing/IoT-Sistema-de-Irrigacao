@@ -750,3 +750,42 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
   - no Wokwi o canteiro nunca "molha" (não há física de água), então um
     canteiro seco é irrigado a cada ciclo. O alerta de irrigação sem efeito
     (Fase 7) detecta isso.
+
+### D37 — Painel do Grafana como código, com limiares gravados pelo servidor
+*2026-11-24 · Fase 8*
+
+- **Contexto:** o gestor precisa ver, de relance, a umidade de cada canteiro
+  em relação aos limiares, o que irrigou e se as estufas estão bem. A versão
+  reduzida (D29) pede 3 painéis.
+- **Decisão:**
+  - um painel só, "Irrigação das estufas", **provisionado por arquivo**
+    (`grafana/dashboards/irrigacao.json` + provedor em
+    `grafana/provisioning/dashboards/irrigacao.yml`, `allowUiUpdates: false`).
+    Ele está no Git e é recriado igual em qualquer máquina;
+  - variáveis `estufa` e `canteiro` (`schema.tagValues` sobre `limiar`);
+    o gráfico de umidade é UM no JSON, repetido por canteiro (`repeat`);
+  - **limiares no banco:** o servidor grava a measurement `limiar`
+    (`theta_liga`, `theta_emerg`, `perfil` como field) na subida e a cada hora
+    (retenção de 30 dias), gerada pela mesma função da config dos nós. A
+    consulta pega o `last()` e o estica do início ao fim do período (linhas
+    tracejadas). Os thresholds fixos do Grafana não servem: cada canteiro tem
+    o seu limiar;
+  - seções: **Estado** (nó online/offline, modo, idade da última leitura,
+    ar, irrigações e partidas da bomba hoje, com "hoje" no fuso
+    `America/Sao_Paulo`), **Umidade** (θ medido + θ_liga + θ_emerg; lacunas
+    acima de 10 min quebram a linha) e **Válvulas** (*state timeline*:
+    fechada / aberta por comando / aberta em contingência);
+  - as janelas viram **anotações** (marcas roxas com o plano), alinhando a
+    causa (janela) com o efeito (válvulas e umidade).
+- **Alternativas:** montar pela interface e exportar (some com o volume e não
+  fica revisável); thresholds fixos por painel (um painel por canteiro, à mão).
+- **Fora desta fase (D29):** consumo de água por canteiro (o banco não tem a
+  vazão), alertas por e-mail/Telegram, tabela de alertas (Fase 7), gráfico do
+  ar ao longo do tempo (só o último valor).
+- **Limitações:**
+  - os limites de cor de "Leitura há" (60 s / 600 s) são do modo demo;
+  - o "Nó ONLINE" vem do LWT: um Wokwi pausado (sem cair) continua
+    "online". Quem denuncia é a idade da última leitura;
+  - sem eventos no período, a linha do tempo mostra "Data does not have a
+    time field" (mensagem do Grafana para resultado vazio);
+  - irrigações de contingência com o servidor parado não aparecem (D35).

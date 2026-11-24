@@ -60,3 +60,27 @@ def test_config_no_da_estufa_2_usa_os_perfis_dela():
     msg = montar_config_no(cfg, cfg.estufa(2), versao=1)
     # estufa 2: alta, media, alta
     assert [c["theta_liga"] for c in msg["canteiros"]] == [0.316, 0.260, 0.316]
+
+
+def test_registros_limiares_um_por_canteiro_com_os_valores_da_config():
+    from app.limiares import registros_limiares
+    cfg = carregar_config(YAML)
+    regs = registros_limiares(cfg, versao=7)
+    assert len(regs) == 6   # 2 estufas x 3 canteiros
+    e1c1 = regs[0]
+    assert e1c1.measurement == "limiar"
+    assert e1c1.tags == {"estufa": "1", "canteiro": "1"}   # perfil NÃO é tag
+    assert e1c1.campos == {"theta_liga": 0.316, "theta_emerg": 0.266, "perfil": "alta", "versao_config": 7}
+    # estufa 2, canteiro 3 é perfil "alta" (não "baixa" como na estufa 1)
+    assert regs[5].tags == {"estufa": "2", "canteiro": "3"} and regs[5].campos["theta_liga"] == 0.316
+
+
+def test_limiares_sempre_float_mesmo_com_valor_redondo():
+    from dataclasses import replace
+    from app.limiares import registros_limiares
+    cfg = carregar_config(YAML)
+    # p = 0 -> theta_liga = theta_cc = 0.4; folga 0.4 -> theta_emerg = 0 (int em Python seria 0)
+    cfg = replace(cfg, perfis={k: replace(v, p=0.0) for k, v in cfg.perfis.items()},
+                  solo=replace(cfg.solo, folga_emergencia=0.4))
+    for r in registros_limiares(cfg, versao=1):
+        assert isinstance(r.campos["theta_liga"], float) and isinstance(r.campos["theta_emerg"], float)
