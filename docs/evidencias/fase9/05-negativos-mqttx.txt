@@ -1,0 +1,91 @@
+Fase 9 — negativos pelo MQTTX com o sistema completo (25/11/2026)
+================================================================
+(MQTTX mostra horário local, UTC-3; o InfluxDB, UTC)
+
+Cenário 8 — id_cmd repetido (usuário servidor)
+----------------------------------------------
+MQTTX 21:16:31 publica em estufa/1/canteiro/1/valvula:
+  {"id_cmd":"teste-dup-01","acao":"abrir","duracao_s":5}
+InfluxDB (measurement valvula, id_cmd ^teste):
+  00:16:31.894Z  e1c1  aberta   teste-dup-01
+  00:16:42.909Z  e1c1  fechada  teste-dup-01
+-> um único par aberta/fechada para teste-dup-01. O descarte em silêncio do
+   repetido foi provado no firmware na Fase 3 (fase3/08-comando-valvula-e-negativos.txt).
+
+Cenário 9 — duração acima do máximo (usuário servidor)
+------------------------------------------------------
+MQTTX 21:16:53 publica: {"id_cmd":"teste-dur-01","acao":"abrir","duracao_s":120}
+Nó responde (MQTTX, estufa/1/canteiro/1/valvula/status):
+  {"id_cmd":"teste-dur-01","estado":"rejeitado","origem":"comando","motivo":"duracao_invalida","seq":179}
+InfluxDB:
+  00:16:53.664Z  e1c1  rejeitado  teste-dur-01  motivo = duracao_invalida
+-> recusado pelo nó (máximo 60 s no modo demo) e registrado de ponta a ponta.
+   A válvula não abriu (nenhum "aberta" para teste-dur-01).
+
+Cenário 10 / 8b — ACL: estufa2 tenta comandar a estufa 1
+--------------------------------------------------------
+Conexão MQTTX "teste ACL estufa2" (usuário estufa2, client ID teste-acl-e2,
+TLS): CONECTOU (o usuário existe e a senha está certa).
+21:23:00 e 21:23:35 publica em estufa/1/canteiro/1/valvula:
+  {"id_cmd":"teste-acl-01","acao":"abrir","duracao_s":5}
+InfluxDB: nenhum evento de válvula com teste-acl-01.
+(ver complemento abaixo: conferência na assinatura estufa/# do usuário servidor)
+
+Print: 05-mqttx-acl-estufa2.png, 05-mqttx-duplicado.png, 05-mqttx-rejeitado.png
+
+Serial da estufa 1 (trecho)
+---------------------------
+MQTT: recebido em estufa/1/canteiro/1/valvula: {"id_cmd":"teste-dup-01","acao":"abrir","duracao_s":5}
+Valvula c1: ABRINDO por 5 s (id teste-dup-01)
+Valvula c1: fechada (id teste-dup-01) -> status publicado
+MQTT: recebido em estufa/1/canteiro/1/valvula: {"id_cmd":"teste-dur-01","acao":"abrir","duracao_s":120}
+Valvula c1: rejeitado / duracao_invalida (id teste-dur-01) -> status publicado
+MQTT: recebido em estufa/1/canteiro/3/valvula: {"id_cmd":"j14963048-e1c3","acao":"abrir","duracao_s":30}
+Valvula c3: ABRINDO por 30 s (id j14963048-e1c3)
+MQTT: FALHOU ao publicar em estufa/1/canteiro/3/valvula/status
+Valvula c3: aberta (id j14963048-e1c3) -> status NAO publicado (sem broker)
+MQTT: conexao PERDIDA (lastError=-5, TLS 48: UNKNOWN ERROR CODE (0030), uptime 1435 s)
+  ... (simulação parada/desacelerada enquanto a janela do MQTTX estava na frente)
+MQTT: CONECTADO (TLS com certificado verificado)        <- só às ~00:26 UTC
+Config: IGNORADA (versao 1795560593 nao e maior que a atual 1795560593)
+
+Observação: o teste-dup-01 chegou UMA vez (foi publicado uma vez só).
+
+Achado extra (queda do nó por acidente)
+---------------------------------------
+- Telemetria da estufa 1: 00:17:21Z (seq 184) e depois só 00:26:13Z (seq 189).
+- status_no estufa 1 = 0 às 00:18:52Z: o broker publicou o LWT ~90 s depois
+  do último pacote. É o cenário 6 de novo, sem ninguém provocar: a janela do
+  Wokwi saiu da frente e a simulação desacelerou (D31).
+- A irrigação j14963048-e1c3 ABRIU no nó, mas os status "aberta" e "fechada"
+  se perderam (o nó estava sem broker e não guarda eventos para reenviar).
+  O banco não tem esse evento: mesma família de limitação da D35 (dados
+  perdidos durante a queda), agora do lado do nó (extra "fila de eventos com
+  ha_s" da D29).
+- Por isso, no teste de ACL das 21:23 locais o nó estava OFFLINE: o silêncio
+  do serial não prova a ACL. A prova vale pela assinatura estufa/# do
+  usuário servidor (ver reteste).
+
+Reteste do cenário 8 com a estufa 1 online (horário local, MQTTX "servidor")
+---------------------------------------------------------------------------
+21:28:54.986 publicado   estufa/1/canteiro/1/valvula  {"id_cmd":"teste-dup-02",...,"duracao_s":5}
+21:28:55.298 recebido    .../valvula/status  {"id_cmd":"teste-dup-02","estado":"aberta",...,"seq":226}
+21:28:58.405 publicado   o MESMO comando de novo (teste-dup-02)
+             (nenhum segundo "aberta": o nó descartou em silêncio, D-contrato 4.4)
+21:29:06.038 recebido    .../valvula/status  {"id_cmd":"teste-dup-02","estado":"fechada","aberta_s":5,"seq":231}
+-> 2 publicações, 1 abertura de 5 s, 1 fechamento. Cenário 8 OK de ponta a ponta.
+   Note que os seq do nó seguem 226 -> 227 (telemetria): o repetido não gerou
+   nenhuma mensagem.
+
+Reteste do cenário 10 / 8b (ACL) com a estufa 1 online
+------------------------------------------------------
+Dentro do intervalo 21:28:54–21:30:34 (local), a conexão "teste ACL estufa2"
+(usuário estufa2) publicou em estufa/1/canteiro/1/valvula:
+  {"id_cmd":"teste-acl-02","acao":"abrir","duracao_s":5}
+Na MESMA janela de tempo, a conexão "servidor" (assina estufa/#) recebeu os
+comandos teste-dup-02 e j14963054-e1c1, toda a telemetria e as umidades da
+estufa 1, mas NENHUMA mensagem teste-acl-02. Serial da estufa 1: nenhum
+"recebido ... teste-acl-02".
+-> O broker recusou a publicação do estufa2 fora de estufa/2 (regra Deny #
+   em All Users + permissões mínimas, Fase 1). Um nó comprometido (projeto
+   público no Wokwi) não consegue comandar a outra estufa. Cenário 10 OK.

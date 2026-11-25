@@ -41,7 +41,7 @@ tools/             simulador de nó em Python (ESP32 falso)
 | 6 — Escalonador | concluída |
 | 7 — Análise e alertas | — |
 | 8 — Painéis | concluída |
-| 9 — Testes e evidências | — |
+| 9 — Testes e evidências | concluída ([resultados](docs/evidencias/fase9/RESULTADOS.md)) |
 | 10 — Documentação final | — |
 
 ## Como rodar
@@ -81,3 +81,18 @@ cd servidor
 docker compose stop servidor                  # só UM servidor por vez (mesmo client_id)
 $env:INFLUX_URL = "http://localhost:8086"; ..\.venv\Scripts\python -m app.main
 ```
+
+### Métricas da prova de conceito
+
+```powershell
+.venv\Scripts\python -m pytest tools -q                       # testes das contas
+.venv\Scripts\python tools/metricas.py --desde -24h           # relatório no terminal
+.venv\Scripts\python tools/metricas.py --desde -24h --saida docs/evidencias/fase9/06-metricas.md
+```
+
+### Estufa 2 no Wokwi
+
+Mesmo firmware: copie o projeto da estufa 1 ("Save a copy") e mude só
+`ESTUFA_ID 2` (`config.h`) e `MQTT_USUARIO "estufa2"` + a senha (`segredos.h`).
+Deixe as duas simulações em janelas lado a lado (a aba em segundo plano
+desacelera e derruba a conexão, D31).

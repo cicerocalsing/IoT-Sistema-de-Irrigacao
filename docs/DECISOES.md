@@ -789,3 +789,39 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
   - sem eventos no período, a linha do tempo mostra "Data does not have a
     time field" (mensagem do Grafana para resultado vazio);
   - irrigações de contingência com o servidor parado não aparecem (D35).
+
+### D38 — Testes de ponta a ponta: estufa 2, matriz de resultados e métricas
+*2026-11-25 · Fase 9*
+
+- **Contexto:** o Grau B pede a análise da prova de conceito. A Fase 9
+  executa o roteiro da seção 9 com o sistema completo e mede os números da
+  seção 9.2.
+- **Decisão:**
+  - a estufa 2 é uma cópia do projeto do Wokwi com só `ESTUFA_ID 2` e o
+    usuário `estufa2` (nenhuma linha de código nova); as duas simulações
+    ficam em janelas lado a lado (D31);
+  - cada cenário é registrado em `docs/evidencias/fase9/` e resumido em
+    `RESULTADOS.md` (esperado × obtido × evidência);
+  - testes negativos feitos com o sistema inteiro: duplicado (contrato 4.4),
+    duração excessiva (`rejeitado` gravado no banco) e ACL (`estufa2` não
+    comanda a estufa 1: a prova é a ausência da mensagem na assinatura
+    `estufa/#` do usuário servidor, e não só o silêncio do nó);
+  - métricas reproduzíveis com `tools/metricas.py` (funções puras com
+    testes em `tools/test_metricas.py`): latência janela → válvula aberta,
+    partidas × irrigações, entrega ao banco pelo `seq` e tráfego estimado
+    contra a cota gratuita do EMQX.
+- **Alternativas:** `simulador_no.py` para a estufa 2 (extra 2 da D29; o
+  Wokwi real dá uma prova mais forte); medir o tráfego pelo console do EMQX
+  (sem granularidade por mensagem no plano gratuito).
+- **Consequências e achados:**
+  - 8 de 8 cenários da versão principal ok; ressalvas no 6 (detecção da queda
+    ~109 s, pelo keep alive de 60 s) e no 7 ("aberto fantasma" no servidor e
+    atraso de ~3,5 min por causa da reserva da D36);
+  - a detecção de reinício da D17 (`seq` E `uptime_s` caem juntos) falharia
+    no Wokwi, porque `ESP.restart()` não zera o `millis()`; uma regra só pelo
+    `seq` funcionaria nos dois (trabalho futuro);
+  - status de válvula perdidos quando o nó fica sem broker (não há fila de
+    eventos com `ha_s`, extra 6 da D29): o banco não registra uma irrigação
+    que aconteceu;
+  - a taxa de entrega pelo `seq` mede mensagens TENTADAS e perdidas, não o
+    tempo fora do ar (o nó não numera o que nem tenta publicar).

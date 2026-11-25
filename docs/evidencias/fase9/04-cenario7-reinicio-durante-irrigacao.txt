@@ -1,0 +1,43 @@
+Fase 9 — cenário 7: reinício (botão) durante uma irrigação (25/11/2026, UTC)
+===========================================================================
+
+Provocação: estufa 1 irrigando o c2 (comando j14963041-e1c2, 25 s); botão de
+reinício (GPIO13) segurado com a válvula aberta.
+
+Servidor / InfluxDB
+-------------------
+00:03:53.958 JANELA j14963041: 1 grupo(s) [e1c2], bomba ligada ~25 s
+00:03:54.553 gravado valvula e1c2 ABERTA (seq 457)
+             ... nenhum "fechada" para j14963041-e1c2 (o nó reiniciou antes)
+00:04:22.771 status_no estufa 1 = 0 (offline)  } conexão antiga caiu e a nova
+00:04:23.074 status_no estufa 1 = 1 (online)   } entrou 0,3 s depois
+00:04:24.455 gravado demanda e1c1 (seq 5)   <- seq recomeçou: houve reinício
+00:04:25.341 gravado demanda e1c2 (seq 6)
+00:04:25.342 demanda de e1c2 ignorada: canteiro ja escalonado, esperando a valvula fechar
+00:04:25.656 gravado demanda e1c3 (seq 7)
+00:05:53.963 JANELA j14963042: 1 grupo(s) [e1c1+e1c3], bomba ligada ~30 s   (c2 de fora)
+00:06:17.017 gravado demanda e1c2 (seq 34)   <- aceita: a reserva venceu (00:05:19)
+
+telemetria.uptime_s da estufa 1 ao redor do reinício:
+  00:03:46  1012
+  00:04:24  1044   <- NÃO zerou (Wokwi: ESP.restart() não zera o millis())
+  00:04:39  1054
+
+Nó (comportamento já provado na Fase 3, fase3/10): boot com "todos os reles
+DESLIGADOS"; LED do c2 apagado; reconexão, config reaplicada, demandas novas.
+
+Análise
+-------
+- Falha segura no NÓ: ok. O relé desligou no boot, sem depender do servidor.
+- "Aberto fantasma" no SERVIDOR/painel: o último evento do e1c2 é "aberta".
+  A linha do tempo mostra o c2 aberto até o próximo evento, embora a válvula
+  esteja fechada (limitação prevista na D33).
+- A reserva do escalonador (D36) tratou o caso de forma SEGURA, mas com custo:
+  a demanda legítima do c2 depois do boot foi ignorada até a reserva vencer
+  (início + 25 s + 60 s). O c2 ficou fora da janela de 00:05:53 e só volta na
+  seguinte: atraso de ~3,5 min. Melhor esperar do que irrigar duas vezes.
+- Detecção de reinício (D17: seq E uptime_s diminuem juntos) falharia no
+  Wokwi: o seq zerou, mas o uptime_s não. Num ESP32 real o uptime zera.
+  Uma regra só pelo seq (queda grande, sem ser estouro) funcionaria nos dois.
+  Com a detecção, o servidor poderia liberar as reservas e registrar
+  "fechada (reinicio)", eliminando o aberto fantasma (trabalho futuro, D29).

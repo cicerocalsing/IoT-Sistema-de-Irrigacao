@@ -1,0 +1,23 @@
+Fase 9 — passo 9.1: estufa 2 no Wokwi (24/11/2026)
+==================================================
+
+Montagem: cópia do projeto da estufa 1 no Wokwi ("Save a copy"), com só duas
+mudanças: config.h -> ESTUFA_ID 2; segredos.h -> MQTT_USUARIO "estufa2" (e a
+senha do usuário estufa2). sketch.ino, diagram.json, libraries.txt e
+ca_emqx.h idênticos. As duas simulações em janelas lado a lado (D31).
+
+Print: 01-estufa2-painel.png (painel com Estufa = 2)
+  Nó ONLINE | Modo NORMAL | Leitura há 4 s | Ar 27.0 °C | Ar 60 %
+  Curvas dos 3 canteiros chegando; c1 baixado para 0.05.
+  Linhas de limiar da estufa 2: c1 0.316/0.266, c2 0.260/0.210,
+  c3 0.316/0.266 (perfil "alta", diferente do c3 da estufa 1, que é "baixa").
+
+Análise
+-------
+- Nenhuma linha de código mudou para a segunda estufa: os tópicos saem do
+  ESTUFA_ID (D26), o servidor já publicava estufa/2/config (retida) e o
+  painel já tinha a variável estufa. A escala é por configuração.
+- O c3 da estufa 2 com theta_liga 0.316 mostra que o nó recebeu a config
+  DESTA estufa (perfil por canteiro vindo do estufas.yaml).
+- Cada nó usa o seu usuário no broker: a ACL limita o estufa2 a estufa/2/#
+  (o teste negativo 8b fica no passo 9.4).

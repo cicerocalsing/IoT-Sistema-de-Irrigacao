@@ -1,0 +1,49 @@
+Fase 9 — cenário 2: agrupamento com as DUAS estufas (24/11/2026, UTC)
+=====================================================================
+
+Montagem: estufa 1 e estufa 2 no Wokwi, lado a lado; servidor no Docker
+(janela 120 s, bomba 3000 L/h compartilhada, sobreposição 3 s).
+
+Rodada 1 (aquecimento): e1c2 e e2c1 secos
+------------------------------------------
+23:35:09 gravado demanda e1c2 (deficit 0.21)
+23:35:14 gravado demanda e2c1 (deficit 0.266)
+23:35:53 JANELA j14963027: 1 grupo(s) [e2c1+e1c2], bomba ligada ~25 s
+         (800 + 1000 = 1800 L/h: um grupo, DUAS estufas, uma partida)
+23:35:54 valvula e1c2 aberta / e2c1 aberta
+23:36:39 e2c1 fechada (20 s) / 23:36:49 e1c2 fechada (25 s)
+
+Rodada 2: o exemplo do relatório do Grau A
+-------------------------------------------
+23:40:46 gravado demanda e1c1 (0.266)  vazão 1200
+23:40:47 gravado demanda e1c2 (0.21)   vazão 1000
+23:40:47 gravado demanda e1c3 (0.154)  vazão  900
+23:40:47 gravado demanda e2c1 (0.266)  vazão  800
+23:41:53 JANELA j14963030: 2 grupo(s) [e1c1+e2c1+e1c2 | e1c3], bomba ligada ~52 s
+23:41:53 comando e1c1 (20 s), e2c1 (20 s), e1c2 (25 s)  -> 1200+800+1000 = 3000 L/h
+23:41:54 valvula e1c1 aberta / e2c1 aberta / 23:41:55 e1c2 aberta
+23:42:15 comando e1c3 (30 s)   <- 22 s depois (25 - 3)
+23:42:16 valvula e1c3 aberta
+23:42:33 e1c1 fechada (20 s) / 23:42:34 e2c1 fechada (20 s)
+23:42:43 e1c2 fechada (25 s)  <- e1c2 e e1c3 abertas juntas: sobreposição
+23:43:15 e1c3 fechada (30 s)
+
+Serial dos nós (trechos)
+------------------------
+estufa 2: MQTT: conectando ... como 'estufa2' / assinatura estufa/2/canteiro/+/valvula ok
+          Config: APLICADA versao 1795560593 (c3: liga 0.316, perfil alta)
+          recebido em estufa/2/canteiro/1/valvula: {"id_cmd":"j14963030-e2c1","acao":"abrir","duracao_s":20}
+estufa 1: recebido e1c1 e e1c2 juntos; e1c3 depois (j14963030-e1c3, 30 s)
+
+Análise
+-------
+- Resultado idêntico ao exemplo do relatório: capacidade 3000; vazões
+  1200, 1000, 900, 800 -> grupo 1 = {1200, 800, 1000} (exatamente 3000),
+  grupo 2 = {900}. Empate de déficit (e1c1 e e2c1 = 0.266) resolvido pela
+  estufa: e1c1 primeiro.
+- Uma janela = UMA partida da bomba atendendo 4 canteiros de 2 estufas. Se
+  cada canteiro acionasse a bomba sozinho, seriam 4 partidas.
+- Latência comando -> status "aberta" gravado: ~0,6–1,1 s (MQTT/TLS até o
+  EMQX na AWS us-east-1, Wokwi e volta).
+- No Wokwi os tempos de relógio esticam (e1c1: 20 s simulados = 39 s
+  reais), mas a ordem e a sobreposição se mantêm.

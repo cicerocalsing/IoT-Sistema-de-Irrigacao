@@ -1,0 +1,31 @@
+Fase 9 — cenário 6: queda do nó (estufa 2 parada no Wokwi) (24/11/2026, UTC)
+============================================================================
+
+Provocação: botão Stop na simulação da estufa 2 (sem desconexão educada:
+o ESP32 simplesmente some, como num corte de energia).
+
+Consulta no InfluxDB (measurement status_no, gravada pelo servidor a partir
+do LWT/status retido):
+  2026-11-24T23:33:13.882Z  estufa 2  online = 1   (nó conectou)
+  2026-11-24T23:49:13.511Z  estufa 2  online = 0   (LWT publicado pelo broker)
+Última umidade recebida da estufa 2: 2026-11-24T23:47:24.805Z
+
+Tempo de detecção da queda: 23:49:13.5 - 23:47:24.8 = ~109 s
+  (o broker só percebe pelo keep alive: 1,5 x 60 s = 90 s sem nenhum pacote,
+   mais o tempo até a próxima verificação. Wokwi parado não fecha o TCP.)
+
+Painel (Estufa = 2): Nó -> OFFLINE (vermelho); "Leitura há" subindo.
+Enquanto isso a estufa 1 seguiu normal (janelas j14963033 a j14963038).
+
+Ao dar Play de novo: novo boot ("Boot: todos os reles DESLIGADOS"), contingência
+por falta de broker até o Wi-Fi conectar (comportamento já visto na Fase 3).
+
+Análise
+-------
+- O LWT funciona de ponta a ponta: broker -> servidor -> InfluxDB -> painel,
+  sem nenhum código de "detecção" no servidor.
+- O custo é a latência: ~1,5–2 min para perceber a queda com keep alive de
+  60 s (D31). Um keep alive menor detecta antes, mas no Wokwi causava quedas
+  falsas com a aba em segundo plano (D28/D31). É um compromisso.
+- O quadro "Leitura há" denuncia o problema antes do LWT (fica laranja a
+  partir de 60 s sem leitura).
