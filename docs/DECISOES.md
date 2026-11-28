@@ -825,3 +825,35 @@ Origem: **Plano** = seção 2 do `PLANO_DE_IMPLEMENTACAO.md`;
     que aconteceu;
   - a taxa de entrega pelo `seq` mede mensagens TENTADAS e perdidas, não o
     tempo fora do ar (o nó não numera o que nem tenta publicar).
+
+### D39 — Documentação final: análise, slides e roteiro da demonstração
+*2026-11-28 · Fase 10*
+
+- **Contexto:** o Grau B pede a análise da prova de conceito e uma
+  apresentação de até 10 minutos, com a entrega em 30/11 (D32).
+- **Decisão:**
+  - a análise fica só no repositório, em Markdown (`docs/ANALISE.md`): cada
+    afirmação aponta para uma evidência, uma decisão ou um teste, e os números
+    vêm do `tools/metricas.py` (D38);
+  - o `README.md` foi reescrito como guia "do zero" e não sugere o
+    `docker compose down -v`, que apagaria o histórico usado nas métricas;
+  - os slides estão em PowerPoint (`docs/Apresentacao_IoT-GrauB.pptx`): 8
+    slides para ~7 minutos de fala, com notas do apresentador, gerados por
+    script (python-pptx) e conferidos renderizando pelo próprio PowerPoint;
+  - a demonstração ao vivo é o cenário 2 (4 canteiros de 2 estufas numa
+    partida). O roteiro (`docs/ROTEIRO_DEMO.md`) tem o checklist, os tempos, o
+    que dizer e um plano B que não depende de internet: o painel aberto no
+    período do teste original de 24/11, ainda guardado no InfluxDB;
+  - `~$*` (temporários do Office) entrou no `.gitignore`.
+- **Alternativas:** análise em PDF ou Word (o repositório já é a entrega e os
+  links para as evidências funcionam no GitHub); slides no Google Slides
+  (o aluno pediu .pptx); gravar um vídeo da demonstração no lugar da demo ao
+  vivo (perde o efeito; fica como parte do plano B, com os prints).
+- **Consequências:**
+  - a espera de até 120 s pela janela é o ponto frágil da demo ao vivo; ela é
+    usada para mostrar o painel, e uma rodada de aquecimento revela o
+    horário das próximas janelas;
+  - depois da apresentação, as senhas de `estufa1`, `estufa2` e `servidor`
+    precisam ser trocadas no EMQX (D04), porque os projetos do Wokwi são
+    públicos;
+  - ficam como trabalhos futuros os itens da seção 8 da análise (D29).

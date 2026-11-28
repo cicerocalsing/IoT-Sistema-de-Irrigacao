@@ -33,3 +33,6 @@ desktop.ini
 
 # Logs
 *.log
+
+# Arquivos temporários do Office (arquivo aberto no PowerPoint/Word)
+~$*
