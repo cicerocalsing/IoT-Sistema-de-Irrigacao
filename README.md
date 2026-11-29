@@ -130,7 +130,7 @@ config publicada para as duas estufas.
   `INFLUX_ADMIN_PASS` do `.env`.
 
 Para fazer uma irrigação, gire um potenciômetro para baixo do θ_liga do canteiro
-(a linha tracejada no painel). Na próxima janela (até 120 s no modo demo):
+(a linha tracejada no painel). Na próxima janela (até 30 s no modo demo):
 
 - o servidor manda abrir a válvula;
 - o LED do relé acende pelo tempo do perfil;
@@ -153,7 +153,7 @@ banco.
 
 ```powershell
 py -3.13 -m venv .venv; .venv\Scripts\pip install -r servidor/requirements.txt   # uma vez
-cd servidor; ..\.venv\Scripts\python -m pytest -q; cd ..      # 91 testes do servidor
+cd servidor; ..\.venv\Scripts\python -m pytest -q; cd ..      # 93 testes do servidor
 .venv\Scripts\python -m pytest tools -q                        # 7 testes das métricas
 ```
 

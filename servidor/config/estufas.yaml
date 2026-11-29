@@ -43,7 +43,7 @@ tempos:
     duracao_pos_irrigacao_s: 60
     reenvio_demanda_s: 60
     espera_pos_irrigacao_s: 90
-    janela_s: 120
+    janela_s: 30                  # demo rápida; a trava da bomba (D40) evita sobreposição
     janela_inicio: "00:00"
     janela_fim: "23:59"
     verificacao_apos_s: 30

@@ -1,7 +1,8 @@
 """Agenda das janelas (a parte com EFEITOS do escalonador).
 
 A cada `janela_s`, o APScheduler chama `Janelas.executar()`, que:
-  1. confere o horário permitido e a conexão com o broker;
+  1. confere o horário permitido, a conexão com o broker e se a bomba já
+     terminou o plano da janela anterior (trava da bomba, D40);
   2. pega as demandas ativas do quadro e monta o plano (funções puras);
   3. publica já os comandos do 1º grupo e AGENDA os dos grupos seguintes;
   4. grava a janela no InfluxDB (uma janela = uma partida da bomba).
@@ -50,6 +51,10 @@ class Janelas:
         self._fuso = ZoneInfo(fuso)
         self._inicio = ler_hora(cfg.tempos["janela_inicio"])
         self._fim = ler_hora(cfg.tempos["janela_fim"])
+        # Trava da bomba (D40): até quando o plano da última janela usa a bomba.
+        # Com janelas curtas (30 s no demo) um plano de 52 s passaria para a
+        # janela seguinte, e um grupo novo somaria vazão acima da capacidade.
+        self._bomba_livre_em = 0.0
 
     def executar(self) -> list[Comando]:
         """Uma janela. Devolve os comandos planejados (vazio = nada a fazer)."""
@@ -67,6 +72,11 @@ class Janelas:
             # Sem broker os comandos se perderiam. As demandas FICAM no quadro
             # (e vencem sozinhas se o nó parar de reenviar).
             log.warning("janela adiada: sem conexao com o broker (%d demandas esperando)", len(demandas))
+            return []
+        if agora < self._bomba_livre_em:
+            # As demandas FICAM no quadro para a próxima janela (como sem broker)
+            log.info("janela pulada: bomba ocupada por mais %.0f s (%d demanda(s) esperando)",
+                     self._bomba_livre_em - agora, len(demandas))
             return []
 
         pedidos, avisos = para_pedidos(demandas, self._cfg)
@@ -88,6 +98,8 @@ class Janelas:
         for etapa in etapas:
             for p in etapa.pedidos:
                 self._quadro.reservar((p.estufa, p.canteiro), ate=agora + etapa.inicio_s + p.tempo_s + folga)
+
+        self._bomba_livre_em = agora + duracao_total(etapas)
 
         registro = registro_da_janela(janela, etapas)
         log.info("JANELA j%d: %d grupo(s) [%s], bomba ligada ~%.0f s",

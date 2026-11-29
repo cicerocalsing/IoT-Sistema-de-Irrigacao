@@ -11,7 +11,7 @@
   "graphTooltip": 1,
   "refresh": "10s",
   "schemaVersion": 41,
-  "version": 4,
+  "version": 5,
   "time": {
     "from": "now-30m",
     "to": "now"
@@ -706,40 +706,29 @@
             "type": "influxdb",
             "uid": "influxdb-irrigacao"
           },
-          "query": "// Estado como número: 0 fechada, 1 aberta por comando, 2 aberta em contingência\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"valvula\" and r._field == \"seq\")\n  |> filter(fn: (r) => r.estufa == \"${estufa}\")\n  |> filter(fn: (r) => r.estado == \"aberta\" or r.estado == \"fechada\")\n  |> map(fn: (r) => ({_time: r._time, canteiro: \"Canteiro \" + r.canteiro,\n        _value: if r.estado == \"fechada\" then 0 else if r.origem == \"contingencia\" then 2 else 1}))\n  |> group(columns: [\"canteiro\"])\n  |> sort(columns: [\"_time\"])"
+          "query": "// Estado como TEXTO (no Grafana 12.0 o mapeamento de valores NUMÉRICOS não\n// colore a linha do tempo; por texto funciona e a legenda mostra os nomes)\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"valvula\" and r._field == \"seq\")\n  |> filter(fn: (r) => r.estufa == \"${estufa}\")\n  |> filter(fn: (r) => r.estado == \"aberta\" or r.estado == \"fechada\")\n  |> map(fn: (r) => ({_time: r._time, canteiro: \"Canteiro \" + r.canteiro,\n        _value: if r.estado == \"fechada\" then \"fechada\" else if r.origem == \"contingencia\" then \"aberta (contingência)\" else \"aberta (comando)\"}))\n  |> group(columns: [\"canteiro\"])\n  |> sort(columns: [\"_time\"])"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "displayName": "${__field.labels.canteiro}",
           "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "#5a5a5a",
-                "value": null
-              }
-            ]
+            "mode": "fixed",
+            "fixedColor": "#5a5a5a"
           },
           "mappings": [
             {
               "type": "value",
               "options": {
-                "0": {
-                  "text": "fechada",
+                "fechada": {
                   "color": "#5a5a5a",
                   "index": 0
                 },
-                "1": {
-                  "text": "aberta (comando)",
+                "aberta (comando)": {
                   "color": "blue",
                   "index": 1
                 },
-                "2": {
-                  "text": "aberta (contingência)",
+                "aberta (contingência)": {
                   "color": "orange",
                   "index": 2
                 }

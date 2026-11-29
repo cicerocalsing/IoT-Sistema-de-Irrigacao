@@ -93,6 +93,51 @@ def test_reenvio_enquanto_o_grupo_2_espera_nao_irriga_de_novo(cfg):
     assert janelas_seguinte.executar() == []   # nada de irrigar o c3 duas vezes
 
 
+class Relogio:
+    """Relógio falso que o teste avança à mão."""
+
+    def __init__(self, agora=AGORA):
+        self.agora = agora
+
+    def __call__(self):
+        return self.agora
+
+
+def test_bomba_ocupada_pula_a_janela_e_guarda_as_demandas(cfg):
+    # Janela de 30 s (demo rápida, D40) com um plano de 52 s: a janela
+    # seguinte NÃO pode abrir um grupo novo enquanto o e1c3 (900 L/h) ainda
+    # usa a bomba, senão a vazão passaria de 3000 L/h.
+    mundo, relogio = Mundo(), Relogio()
+    quadro = QuadroDeDemandas(validade_s=120)
+    janelas = Janelas(cfg, quadro, mundo.publicar, mundo.gravar, mundo.agendar,
+                      conectado=lambda: True, relogio=relogio)
+    secar(quadro, 1, 2, 3)
+    janelas.executar()                                   # plano de 52 s
+    publicados_antes = len(mundo.publicados)
+
+    quadro.registrar(Demanda(2, 1, 0.05, 0.316, 0.266, AGORA + 20))   # e2c1 secou depois
+    relogio.agora = AGORA + 30
+    assert janelas.executar() == []                      # bomba ainda ocupada
+    assert len(mundo.publicados) == publicados_antes and len(mundo.gravados) == 1
+    assert len(quadro) == 1                              # o e2c1 espera no quadro
+
+    relogio.agora = AGORA + 60                           # plano terminou em AGORA + 52
+    comandos = janelas.executar()
+    assert [c.topico for c in comandos] == ["estufa/2/canteiro/1/valvula"]
+
+
+def test_bomba_livre_exatamente_no_fim_do_plano(cfg):
+    mundo, relogio = Mundo(), Relogio()
+    quadro = QuadroDeDemandas(validade_s=120)
+    janelas = Janelas(cfg, quadro, mundo.publicar, mundo.gravar, mundo.agendar,
+                      conectado=lambda: True, relogio=relogio)
+    secar(quadro, 1)                                     # um grupo só: 20 s
+    janelas.executar()
+    quadro.registrar(Demanda(2, 1, 0.05, 0.316, 0.266, AGORA + 10))
+    relogio.agora = AGORA + 20                           # limite incluso: já pode
+    assert len(janelas.executar()) == 1
+
+
 def test_sem_demandas_nao_faz_nada(cfg):
     mundo = Mundo()
     _, janelas = montar(cfg, mundo)

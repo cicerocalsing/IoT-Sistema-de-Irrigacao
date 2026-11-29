@@ -36,3 +36,12 @@ desktop.ini
 
 # Arquivos temporários do Office (arquivo aberto no PowerPoint/Word)
 ~$*
+
+# Relatório LaTeX: zip baixado do Overleaf e auxiliares de compilação
+relatorio/*.zip
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.bbl
+relatorio/*.blg
+relatorio/*.out
+relatorio/*.pdf
